@@ -22,7 +22,7 @@ from mxslib.build import MARK, build  # noqa: E402
 from mxslib.check import check  # noqa: E402
 from mxslib.layout import SpecError, Track, game_dir  # noqa: E402
 
-EX = {k: os.path.join(ROOT, "examples", f) for k, f in (("sx", "baker-sx.yaml"), ("mx", "outdoor.yaml"))}
+EX = {k: os.path.join(ROOT, "examples", f) for k, f in (("sx", "baker-sx.yaml"), ("mx", "outdoor.yaml"), ("angled", "angled-sx.yaml"))}
 HAVE = {"sx": os.path.isdir(os.path.join(game_dir(), "26BHFSXRd1Miami")),
         "mx": os.path.isdir(os.path.join(game_dir(), "oakhill2025"))}
 # terrain of the BakerSX the rider tuned
@@ -84,6 +84,9 @@ class Supercross(Base):
         self.assertEqual(check(EX["sx"], self.dir)[0], [])
         px = np.array(Image.open(os.path.join(out, "terrain.png"))).astype("<u2")
         self.assertEqual(hashlib.sha256(px.tobytes()).hexdigest(), BAKER_TERRAIN)
+
+    def test_angled_lanes_build_clean(self):
+        self.assertEqual(self.problems(load("angled")), "")
 
     def test_steep_whoops_are_caught(self):
         d = load("sx"); d["lanes"][4]["features"] = [{"whoops": 12, "at": 18, "height": 3.6, "spacing": 19}]

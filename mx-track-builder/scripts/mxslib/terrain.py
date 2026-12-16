@@ -26,7 +26,7 @@ def berm(turn, X, Z, reach):
         w = np.where(off < half, np.cos(np.radians(90 * np.clip((off - half + 60) / 60, 0, 1))) ** 2, 0)
     else:
         half, p = (turn.sweep / 2 + 5, 2) if turn.hairpin else (turn.sweep / 2 + 12, 1.3)
-        w = np.where(off < half, np.cos(np.radians(90 * np.minimum(off, half) / half)) ** p, 0)
+        w = np.where(off < half, np.maximum(np.cos(np.radians(90 * np.minimum(off, half) / half)), 0) ** p, 0)
     return turn.berm * w * np.interp(d - (turn.r + 2), BERM_R * reach, BERM_H, left=0, right=0)
 
 

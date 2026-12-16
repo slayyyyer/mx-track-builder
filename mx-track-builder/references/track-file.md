@@ -1,6 +1,6 @@
 # Track file
 
-All distances are feet, all angles degrees. `x` runs left to right and `z` top to bottom on the picture. The complete working examples are `examples/baker-sx.yaml` and `examples/outdoor.yaml`.
+All distances are feet, all angles degrees. `x` runs left to right and `z` top to bottom on the picture. The complete working examples are `examples/baker-sx.yaml` (square lanes), `examples/angled-sx.yaml` (slanted lanes and mixed corners) and `examples/outdoor.yaml`.
 
 ## Top level
 
@@ -27,6 +27,15 @@ Each lane has `from` and `to` points. Corners between them are worked out:
 `surface` is `dirt` (default), `whoops` or `sand`.
 
 `link` is a list of points for a flat run from the last lane to the corner into lane 1. Start it at the last lane's `to`, curve gently, and finish running square to lane 1 and off to its side, level with lane 1's `from` or a little before it; the corner is fitted for you. `link_checkpoints` are `[x, z, dx, dz, half_width]`.
+
+## Supercross: `straights`
+
+For slanted lanes, bowls and gentle bends, give corner points instead of lanes, in the form described under Outdoor below. `examples/angled-sx.yaml` is laid out this way. It needs no `link`: the last straight runs to the first turn, and the start straight joins it just before that corner.
+
+- Parallel slanted lanes stay 40 ft apart measured **across** the lanes. For lanes heading `(ux, uz)`, the next corner is `(-uz * 40, ux * 40)` away, or the opposite.
+- A hairpin is two corners 40 ft apart with `radius: 20`. A bowl is two corners 80 to 90 ft apart with `radius: 34` or so.
+- A bend of 20 to 30 degrees takes `radius: 60`.
+- Leave 60 ft between the centre of a hairpin and the lane beside it, or its berm spills onto that lane.
 
 ## Outdoor: `straights`
 

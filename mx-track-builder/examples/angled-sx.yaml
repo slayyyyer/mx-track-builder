@@ -1,0 +1,90 @@
+# Angled supercross: four lanes cut across the stadium at 25 degrees, with a tight pocket, a big
+# open bowl and an up-and-down section on the left. Laid out by its corner points, so each
+# straight runs from the corner before it to its own `corner`.
+name: AngledSX
+title: "!Angled SX"
+type: sx
+seed: 226
+
+straights:                   # corner is [x, z] in feet; `at` is feet from the start of the straight
+  - name: First rhythm
+    corner: [588, 182]
+    radius: 28
+    features:
+      - {shape: table, at: 10}
+      - {shape: single, at: 59}
+      - {shape: table, at: 96}
+      - {shape: single, at: 144}
+  - name: Top right
+    corner: [440, 182]
+    radius: 20
+    features:
+      - {shape: single, at: 8, count: 2, every: 37}
+  - {name: Pocket, corner: [440, 222], radius: 20}
+  - name: Into the bowl
+    corner: [539, 222]
+    radius: 34
+    features:
+      - {shape: small, at: 4}
+  - {name: Bowl, corner: [539, 306.5], radius: 34}
+  - name: Triple diagonal
+    corner: [272, 182]
+    radius: 60
+    features:
+      - {shape: triple_lip, at: 30}
+      - {shape: triple_middle, at: 76}
+      - {shape: triple_landing, at: 117}
+      - {shape: single, at: 180}
+  - name: Top left
+    corner: [143, 182]
+    radius: 28
+    features:
+      - {shape: single, at: 6, count: 2, every: 37}
+  - name: On-off
+    corner: [143, 380]
+    radius: 20
+    features:
+      - {shape: onoff, at: 38}
+  - {name: Left hairpin, corner: [183, 380], radius: 20}
+  - name: Sand
+    corner: [183, 222]
+    radius: 26
+    surface: sand
+    features:
+      - {shape: roller, at: 12, count: 3, every: 28}
+  - {name: Dogleg, corner: [263.1, 222], radius: 60}
+  - name: Whoop diagonal     # the dogleg gives about 80 ft of run-up
+    corner: [535, 348.8]
+    radius: 20
+    surface: whoops
+    features:
+      - {whoops: 10, at: 36, height: 2.3, spacing: 19}
+  - {name: Right hairpin, corner: [518.1, 385.1], radius: 20}
+  - name: Rhythm diagonal
+    corner: [242, 256.3]
+    radius: 20
+    features:
+      - {shape: table, at: 6}
+      - {shape: single, at: 54, count: 2, every: 37}
+      - {shape: table, at: 127}
+      - {shape: single, at: 175, count: 2, every: 37}
+  - {name: Left end, corner: [225.1, 292.6], radius: 20}
+  - name: Finish
+    corner: [588, 461.8]
+    radius: 36
+    berm: 6.5
+    features:
+      - {shape: single, at: 6}
+      - {shape: table, at: 43}
+      - {shape: small, at: 92}
+      - {shape: triple_lip, at: 133}
+      - {shape: finish_landing, at: 203}
+
+finish: {straight: 16, at: 151.5}
+
+start:                       # [x, z, half width], gate first
+  path: [[114, 468, 50], [181, 468, 48], [281, 468, 36], [381, 466, 25], [459, 460, 20], [521, 448, 18]]
+  open_from: 307
+
+dress:
+  keep_props_outside: [101, 150, 625, 526]

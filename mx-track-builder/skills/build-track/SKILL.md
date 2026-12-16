@@ -29,8 +29,8 @@ Claude Code fills in `${CLAUDE_PLUGIN_ROOT}`. In Codex, or wherever it still sho
 ## Steps
 
 1. **Look at what they ride.** Run `survey --limit 15`. Use it for the type, size and style when the request leaves them open.
-2. **Copy the nearest example** into the user's working folder under a new name: `examples/baker-sx.yaml` (supercross) or `examples/outdoor.yaml`. Fields are in `references/track-file.md`.
-3. **Lay out the line first.** Set lanes (sx) or corners (mx), start and finish. Run `straights` and read the lengths.
+2. **Copy the nearest example** into the user's working folder under a new name: `examples/baker-sx.yaml` (supercross, square lanes), `examples/angled-sx.yaml` (supercross, slanted lanes and mixed corners) or `examples/outdoor.yaml`. Fields are in `references/track-file.md`.
+3. **Lay out the line first.** Set lanes or corners, start and finish. Give a new track its own shape: compare it with the pictures of the tracks this rider already has, and change at least three of these: lane direction, slant, corner mix (hairpin, square, bowl, gentle bend), which side starts, where the long lane goes. Moving the same jumps onto the same back-and-forth lanes reads as the same track. Run `straights` and read the lengths.
 4. **Place features** by distance along each straight, using the preset shapes. Their sizes come from measured tracks; `references/sizes.md` has the ranges.
 5. **Build.** Fix every `PROBLEM` line in the YAML. Read the `note` lines and decide on each.
 6. **Look at the picture** it names. Check the flow, the start merging into the lap, and that each straight has the obstacle you meant.

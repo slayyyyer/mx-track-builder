@@ -55,11 +55,17 @@ def sx_statues(t):
 
     def block(x, z, dx, dz, c):
         S.put(x, z, along(dx, dz), "block", tex=P["block_texture"].format(c))
+
+    def edge(x, z, dx, dz, c):                       # a lane's edge block, left out where the start runs through
+        q, lat = st.local(x, z)
+        mid, half = st.mid(q)
+        if not (0 < q < st.length and abs(lat - mid) < half - 2):
+            block(x, z, dx, dz, c)
     for leg, c in zip(t.legs, colours):
         n = max(2, int(round(leg.L / 16.5)))
         for k in range(n):
             for side in (-1, 1):
-                block(*leg.at((k + 0.5) * leg.L / n, side * off), leg.ux, leg.uz, c)
+                edge(*leg.at((k + 0.5) * leg.L / n, side * off), leg.ux, leg.uz, c)
     for tn, c in zip(t.turns, colours):
         ro = tn.r + 19.5
         n = int(round(math.radians(tn.sweep) * ro / 9.0))
@@ -67,7 +73,7 @@ def sx_statues(t):
             block(x, z, -math.sin(math.radians(ang)), math.cos(math.radians(ang)), c)
         if tn.hairpin:
             S.put(tn.cx, tn.cz, math.radians(180 - tn.facing), "inside_180")
-        else:
+        elif tn.sweep > 50:                          # a gentle bend needs no inside marker
             f, q = math.radians(tn.facing), max(0, tn.r - 15)
             S.put(tn.cx + q * math.cos(f), tn.cz + q * math.sin(f), -1.570796, "inside_90")
     for a, b in zip(t.link[:-1], t.link[1:]):        # inside edge of the run from the finish to turn one
@@ -76,11 +82,7 @@ def sx_statues(t):
         n = max(1, int(round(L / 17)))
         for k in range(n):
             s = (k + 0.5) * L / n
-            x, z = a[0] + ux * s - uz * off, a[1] + uz * s + ux * off
-            q, lat = st.local(x, z)
-            mid, half = st.mid(q)
-            if not (0 < q < st.length and abs(lat - mid) < half - 2):   # leave the start straight open
-                block(x, z, ux, uz, 5)
+            edge(a[0] + ux * s - uz * off, a[1] + uz * s + ux * off, ux, uz, 5)
     lap_side = start_lap_side(t)
     for q in np.arange(17, st.length + 10, 16.5):    # both sides of the start, until the lap joins
         for side in (-1, 1):

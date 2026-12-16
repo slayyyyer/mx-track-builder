@@ -1,114 +1,44 @@
 # MX Track Builder
 
-Build complete, game-readable MX Simulator tracks from one YAML or JSON layout.
-A single closed spline drives the terrain, minimap, ground decal, statues,
-billboards, timing gates and preview.
+A Claude Code plugin for making MX Simulator tracks, supercross and outdoor. Ask for a track, ride it, say what felt wrong, and Claude changes it.
 
-This repository is both a Claude Code plugin marketplace and a standalone Agent
-Skill.
+- **build-track** lays out a track from one short YAML file of straights, corners and jumps, then builds everything the game needs: terrain, dirt, gates, blocks or trees, and a picture from above.
+- **tune-track** turns feedback like "can't skim the whoops" into the right change.
+- **measure-tracks** reads jumps and whoops off the tracks you already have.
 
-## Install in Claude Code
+Sizes come from measuring real tracks, and every build is checked for blocked lanes, missing files, steps in the ground and whoops too steep to skim.
 
-Add this repository as a marketplace once:
+## Needs
 
-```text
-/plugin marketplace add slayyyyer/track-creator
+- Windows with MX Simulator
+- Python 3 with `numpy`, `pillow` and `PyYAML`: `py -3 -m pip install numpy pillow PyYAML`
+- The installed track each type borrows its scenery from: `26BHFSXRd1Miami` (supercross) or `oakhill2025` (outdoor). You can [set up a different one](mx-track-builder/references/packs.md).
+
+No game assets are included. Built tracks point at models and textures in those installed tracks, so anyone riding yours needs them too. Ask their makers before releasing anything.
+
+## Install
+
+```
+/plugin marketplace add slayyyyer/mx-track-builder
+/plugin install mx-track-builder@mx-track-builder
 ```
 
-Then install the plugin:
+Start a new session, then ask for a track.
 
-```text
-/plugin install mx-track-builder@track-creator
+## Without Claude
+
+From the inner `mx-track-builder` folder:
+
+```
+python scripts/mxs.py build examples/outdoor.yaml --out .
+python scripts/mxs.py install examples/outdoor.yaml --out .
+python scripts/mxs.py loadtest examples/outdoor.yaml
 ```
 
-The equivalent shell commands are:
+Every field is described in [track-file.md](mx-track-builder/references/track-file.md).
 
-```bash
-claude plugin marketplace add slayyyyer/track-creator
-claude plugin install mx-track-builder@track-creator
-```
+Tests: `python -m unittest discover -s tests`, also from the inner folder.
 
-Install the Python dependencies once:
+## Version 2
 
-```bash
-python -m pip install numpy pillow PyYAML
-```
-
-On Windows, `py -m pip install numpy pillow PyYAML` works too. The plugin does
-not install Python packages automatically.
-
-Start a new Claude Code session, or run `/reload-plugins`, and ask it to build
-or modify an MX Simulator track. Claude loads the plugin when the request
-matches its skill.
-
-## Install in other agents
-
-The same folder is an Agent Skill. Install it with the Skills CLI:
-
-```bash
-npx skills add slayyyyer/track-creator/mx-track-builder
-```
-
-Choose your agent when prompted, then install the Python dependencies above.
-
-## Install manually
-
-```bash
-git clone https://github.com/slayyyyer/track-creator.git
-cd track-creator/mx-track-builder
-python -m pip install -r requirements.txt
-python scripts/selftest.py
-```
-
-The self-test builds every bundled example twice and validates the results.
-
-The optional `scripts/reshape_shoulders.py` utility also needs SciPy:
-
-```bash
-python -m pip install scipy
-```
-
-## Build a track
-
-```bash
-python scripts/build_track.py assets/examples/cactus-ridge.yaml --out ./tracks
-python scripts/validate_track.py ./tracks/Cactus_Ridge
-```
-
-The build writes the track folder plus a hillshade preview beside it. To use the
-track, copy the generated folder directly into `%LOCALAPPDATA%\MX Simulator\`
-(not into a subfolder) and launch:
-
-```bash
-mx.exe --track Cactus_Ridge
-```
-
-Tracks, decals and generated previews are intentionally not committed. The
-description file is the source of truth; edit it and rebuild rather than
-hand-editing generated terrain or maps.
-
-## What is included
-
-- `mx-track-builder/SKILL.md` - the agent instructions and workflow
-- `mx-track-builder/assets/examples/` - complete example descriptions
-- `mx-track-builder/scripts/` - deterministic build, validation and shoulder tools
-- `mx-track-builder/references/` - format, field and tuning references
-- `mx-track-builder/evals/` - skill evaluation cases
-
-## Updating
-
-Claude Code users can refresh the marketplace and reinstall:
-
-```bash
-claude plugin marketplace update track-creator
-claude plugin install mx-track-builder@track-creator
-```
-
-## Requirements
-
-- Python 3 with `pip`
-- NumPy, Pillow and PyYAML
-- MX Simulator only for riding the generated track
-
-No in-game verification is claimed by the scripts. They validate file formats
-and geometry, not bike physics or visual quality.
+Version 2 is a rewrite and does not read version 1 track files. Version 1 is in this repository's history.

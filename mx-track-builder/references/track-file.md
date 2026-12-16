@@ -1,0 +1,74 @@
+# Track file
+
+All distances are feet, all angles degrees. `x` runs left to right and `z` top to bottom on the picture. The complete working examples are `examples/baker-sx.yaml` and `examples/outdoor.yaml`.
+
+## Top level
+
+| Field | Meaning |
+|---|---|
+| `name` | Folder name: letters, numbers, `_ - .` |
+| `title` | Name shown in the game. A leading `!` sorts it to the top |
+| `type` | `sx` or `mx` |
+| `seed` | Changes the random scatter and, outdoors, the natural hills |
+| `pack` | Asset profile in `packs/` (default `miami-sx` or `oakhill-mx`). A JSON of that name beside the track file wins |
+| `shapes` | Your own presets: `mytable: {type: jump, height: 6, up: 24, top: 12, down: 20}` |
+| `settings` | Rarely needed overrides: `half` (flat half-width of the lane), `edge`, `scale`, `gate_size` |
+
+The map is 715 ft square for sx and 2,048 ft square for mx. Keep the line at least 35 ft (sx) or 40 ft (mx) from its edge.
+
+## Supercross: `lanes`
+
+Each lane has `from` and `to` points. Corners between them are worked out:
+
+- **180:** the next lane runs the opposite way and starts level with where this one ends. 40 ft between lanes is standard.
+- **90:** the next lane starts the same distance across as it does along (28 ft and 28 ft gives a 28 ft radius).
+- `turn_in: {berm: 6}` sets the berm height of the corner leading into that lane. `turn_in` with `center, radius, facing, sweep, berm` sets the corner by hand; `facing` is the direction the berm bulges, 0 = +x, 90 = +z.
+
+`surface` is `dirt` (default), `whoops` or `sand`.
+
+`link` is a list of points for a flat run from the last lane to the corner into lane 1. Start it at the last lane's `to`, curve gently, and finish running square to lane 1 and off to its side, level with lane 1's `from` or a little before it; the corner is fitted for you. `link_checkpoints` are `[x, z, dx, dz, half_width]`.
+
+## Outdoor: `straights`
+
+Each straight runs from the previous corner to its own `corner: [x, z]`, rounded by `radius` (55 to 90 is normal). The list is a loop: straight 1 starts at the last corner. Two corners the same way and close together become one hairpin, and that short straight holds no features. `berm` sets the height at that corner. Keep 58 ft or more between centre lines.
+
+`ground`:
+
+| Field | Meaning |
+|---|---|
+| `relief` | Natural rise and fall across the map (default 30) |
+| `hills` | List of `[x, z, height, width]`; negative height makes a hollow |
+| `grade_smoothing` | Higher makes the track cut through hills instead of following them (default 60) |
+| `grass`, `dry_grass`, `dirt` | Colours as `"#rrggbb"` |
+
+## Features
+
+`at` is feet from the start of the straight to where the obstacle begins. `straights T.yaml` prints where each one ends and crests.
+
+| Entry | Result |
+|---|---|
+| `{shape: single, at: 4}` | A preset |
+| `{shape: single, at: 4, height: 2, up: 13}` | A preset with changes, here only |
+| `{shape: roller, at: 30, count: 6, every: 28}` | A row |
+| `{whoops: 12, at: 18, height: 2.3, spacing: 19}` | A set that builds up over two and tapers on the last |
+| `{shape: double, at: 75, gap: 72, height: 7}` | mx only; gap is lip to landing crest |
+| `{shape: triple, at: 70, gap: 105}` | mx only; gap is first lip to last landing crest |
+| `{type: jump, at: 20, height: 5, up: 24, top: 4, down: 19}` | Fully custom |
+
+Types: `jump` (height, up, top, down, ease_in, ease_out), `stepdeck` (height, up, deck, lip_length, lip, down, ease_in, ease_out), `bump` (height, length, base).
+
+Presets, sx: `single small table onoff triple_lip triple_middle triple_landing finish_landing roller`. Presets, mx: `single small lip middle landing table stepup roller`.
+
+In supercross build doubles and triples from `triple_lip`, `triple_middle`, `triple_landing` and `finish_landing`. Lip edge to landing crest is about 72 ft over the finish and 79 ft across the triple on the example.
+
+## Start and finish
+
+`start.path` lists `[x, z, half_width]` from the gate to where it meets the lap, always moving away from the gate. The first half-width must cover the gates: gates x 2 ft, plus 4. `open_from` is how far along the lap-side edge opens so riders can merge. `gates` defaults to 22 (sx) or 40 (mx).
+
+`finish: {straight: 9, at: 65.5}` puts the line on a lip. Straights are numbered as listed in the file. On an outdoor track put it before the start merges in.
+
+## Dress
+
+sx: `nets` (corner numbers with a catch net), `keep_props_outside: [x0, z0, x1, z1]` (where the stadium's own props may stay).
+
+mx: `trees`, `trees2`, `bushes`, `grass` (counts), `paddock: [x, z]` (top-left corner of a 200 x 180 ft parking area), `paddock_columns`.

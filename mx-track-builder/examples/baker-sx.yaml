@@ -1,0 +1,95 @@
+# BakerSX: nine-lane stadium supercross, 2,762 ft lap. Tuned from rider feedback.
+name: BakerSX
+title: "!Baker SX"
+type: sx
+seed: 577
+
+lanes:                       # from/to are [x, z] in feet; `at` is feet from the start of the lane
+  - name: Rhythm out of turn one
+    from: [137, 404]
+    to: [137, 222]
+    turn_in: {center: [173, 404], radius: 36, facing: 135, sweep: 90, berm: 6.5}
+    features:
+      - {shape: single, at: 4}
+      - {shape: single, at: 41}
+      - {shape: table, at: 76}
+      - {shape: single, at: 121}
+  - name: Step up
+    from: [177, 222]
+    to: [177, 352]
+    features:
+      - {shape: single, at: 2}
+      - {shape: single, at: 38}
+      - {shape: table, at: 73}
+  - name: Table over
+    from: [217, 352]
+    to: [217, 224]
+    features:
+      - {shape: single, at: 2}
+      - {shape: table, at: 37}
+      - {shape: single, at: 81}
+  - name: Main rhythm
+    from: [245, 196]
+    to: [557, 196]
+    features:
+      - {shape: single, at: 4}
+      - {shape: single, at: 41}
+      - {shape: table, at: 76}
+      - {shape: single, at: 120}
+      - {shape: single, at: 157}
+      - {shape: table, at: 192}
+      - {shape: single, at: 236}
+      - {shape: single, at: 271}
+  - name: Whoops
+    from: [557, 236]
+    to: [284, 236]
+    surface: whoops
+    features:
+      - {whoops: 12, at: 18, height: 2.3, spacing: 19}
+  - name: Triple
+    from: [284, 276]
+    to: [557, 276]
+    features:
+      - {shape: triple_lip, at: 14}
+      - {shape: triple_middle, at: 60}
+      - {shape: triple_landing, at: 101}
+      - {shape: single, at: 163}
+      - {shape: table, at: 198}
+  - name: On-off
+    from: [557, 316]
+    to: [284, 316]
+    features:
+      - {shape: single, at: 4}
+      - {shape: onoff, at: 38}
+      - {shape: single, at: 113}
+      - {shape: table, at: 148}
+      - {shape: single, at: 193}
+      - {shape: single, at: 229}
+  - name: Sand rollers
+    from: [284, 356]
+    to: [547, 356]
+    surface: sand
+    features:
+      - {shape: roller, at: 30, count: 6, every: 28}
+  - name: Finish
+    from: [547, 396]
+    to: [270, 396]
+    features:
+      - {shape: small, at: 6}
+      - {shape: triple_lip, at: 47}
+      - {shape: finish_landing, at: 117}
+
+finish: {straight: 9, at: 65.5}
+
+# Flat run from the last lane to turn one, where the start straight merges.
+link: [[270, 396], [253, 399], [217, 429], [200, 438], [173, 440]]
+link_checkpoints: [[214, 431, -0.78, 0.62, 30]]
+
+start:                       # [x, z, half width], gate first
+  path: [[607, 468, 50], [540, 468, 48], [440, 468, 36], [340, 466, 25], [262, 460, 20], [200, 444, 18]]
+  open_from: 307             # feet from the gate where the lap side opens up
+  checkpoints: [[440, 467, -1, 0, 40], [300, 463, -1, -0.04, 30]]
+
+dress:
+  nets: [2, 5, 7, 9]         # corners with a catch net behind them (corner 1 leads into lane 1)
+  keep_props_outside: [101, 165, 603, 526]

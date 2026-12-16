@@ -1,0 +1,124 @@
+"""MX Simulator track tools. Run `python mxs.py` for the list of commands."""
+import argparse
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    import numpy, PIL, yaml  # noqa: E401,F401
+except ImportError as e:
+    sys.exit(f"Missing Python package: {e.name}. Install with: python -m pip install numpy pillow PyYAML")
+
+from mxslib import game, measure  # noqa: E402
+from mxslib.build import build  # noqa: E402
+from mxslib.check import check  # noqa: E402
+from mxslib.layout import SpecError, Track, game_dir  # noqa: E402
+
+
+def folder(name):
+    if not os.path.basename(name) == name:
+        return name
+    p = os.path.join(game_dir(), name)
+    if not os.path.isdir(p):
+        near = [os.path.basename(q) for _, q in measure.installed(name[:5])][:8]
+        raise SpecError(f"no installed track called {name}" + (f"; close names: {', '.join(near)}" if near else ""))
+    return p
+
+
+def outdir(a):
+    return os.path.abspath(a.out or os.path.dirname(os.path.abspath(a.track)))
+
+
+def show_check(a):
+    bad, note = check(a.track, outdir(a))
+    for b in bad:
+        print("PROBLEM", b)
+    for n in note:
+        print("note   ", n)
+    print("check: " + (f"{len(bad)} problem(s) to fix" if bad else "passed"))
+    return 1 if bad else 0
+
+
+def cmd_build(a):
+    t, out, r = build(a.track, outdir(a))
+    print(f"built {out}\nlap {r['lap']:,.0f} ft, {r['gates']} timing gates, {r['statues']} props, "
+          f"{r['decals']} ground decals, heights {r['low']:.1f} to {r['high']:.1f} ft")
+    print(f"picture {r['picture']}\nborrows from {t.pack['track']}. {t.pack['credit']}")
+    return show_check(a)
+
+
+def cmd_straights(a):
+    t = Track(a.track)
+    raw = {v: k for k, v in t.raw_to_leg.items()}
+    for i, leg in enumerate(t.legs):
+        tn = t.turns[i]
+        print(f"   corner: {tn.sweep:.0f} deg, {tn.r:.0f} ft radius, {tn.berm:.1f} ft berm")
+        print(f"{raw[i]:3} {leg.name}: {leg.L:.0f} ft, ({leg.a[0]:.0f}, {leg.a[1]:.0f}) to ({leg.b[0]:.0f}, {leg.b[1]:.0f})")
+        for it in leg.items:
+            lip, _, h = it.crest()
+            print(f"        {it.at:6.0f} to {it.end:4.0f} ft  {it.name:15} {h:4.1f} ft tall, crest at {lip:.0f}")
+    print(f"lap {t.lap():,.0f} ft; finish on straight {raw[t.finish_leg]} at {t.finish_at:.0f} ft")
+
+
+def built(a):
+    return os.path.join(outdir(a), Track(a.track).name)
+
+
+def cmd_install(a):
+    if show_check(a) and not a.force:
+        sys.exit("not installed: fix the problems above first")
+    dest = game.install(built(a), a.adopt, a.overwrite_edits)
+    print(f"installed to {dest}; reload the track in the game to see it")
+
+
+def cmd_verify(a):
+    diff = game.verify(built(a))
+    print("installed copy matches the build" if not diff else "NOT installed or out of date: " + ", ".join(diff))
+    return 1 if diff else 0
+
+
+def cmd_loadtest(a):
+    ok, odd = game.loadtest(Track(a.track).name if a.track.lower().endswith((".yaml", ".yml")) else a.track)
+    for l in odd:
+        print("log:", l)
+    print("loaded" if ok else "DID NOT LOAD")
+    return 0 if ok and not odd else 1
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    s = p.add_subparsers(dest="cmd", required=True)
+
+    def add(name, fn, help, track=True):
+        c = s.add_parser(name, help=help)
+        c.set_defaults(fn=fn)
+        if track:
+            c.add_argument("track", help="track file (.yaml)")
+            c.add_argument("--out", help="folder to build in (default: beside the track file)")
+        return c
+    add("straights", cmd_straights, "list every straight, its length and what is on it")
+    add("build", cmd_build, "write the track folder and a picture, then check it")
+    add("check", show_check, "check a built track")
+    c = add("install", cmd_install, "copy a built track into MX Simulator")
+    c.add_argument("--adopt", action="store_true", help="replace a folder this tool did not install")
+    c.add_argument("--overwrite-edits", action="store_true", help="replace changes saved from the in-game editor")
+    c.add_argument("--force", action="store_true", help="install even with problems")
+    add("verify", cmd_verify, "compare the installed copy with the build")
+    add("loadtest", cmd_loadtest, "open the track briefly and read the game's log")
+    c = add("measure", lambda a: [measure.report(measure.measure(folder(n))) for n in a.names] and None,
+            "measure installed tracks", track=False)
+    c.add_argument("names", nargs="+")
+    c = add("survey", lambda a: measure.survey(a.match, a.limit), "measure many installed tracks", track=False)
+    c.add_argument("match", nargs="?", help="only names containing this")
+    c.add_argument("--limit", type=int, help="only the most recently ridden")
+    c = add("pieces", lambda a: measure.pieces(folder(a.name)), "list the models, decals and surfaces a track uses", track=False)
+    c.add_argument("name")
+    a = p.parse_args()
+    try:
+        sys.exit(a.fn(a) or 0)
+    except SpecError as e:
+        sys.exit(f"ERROR: {e}")
+
+
+if __name__ == "__main__":
+    main()

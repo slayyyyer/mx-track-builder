@@ -1,0 +1,34 @@
+{
+ "track": "26BHFSXRd1Miami",
+ "type": "sx",
+ "credit": "Seth Crotty (26BHFSXRd1Miami): stadium, blocks, dirt, tiles, gates. Ask before releasing a track that uses it.",
+ "copy_files": ["lighting", "billboards", "flaggers"],
+ "tileinfo_fixes": [["/tiles/sandroost\\d?\\.png", "/colors/roost.png"]],
+ "gate": {"model": "statue/gate01.jm", "texture": "statue/gate01.png"},
+ "pad_back": 4.0,
+ "start_extras": [{"role": "start_structure", "ahead": 2.6, "faces": "forward"}],
+ "finish_side": 33.0,
+ "floor": [84, 152, 632, 538],
+ "block_offset": 15.7,
+ "block_texture": "statue/tuffblocks/tuff{}.png",
+ "block_colours": [5, 8, 4, 2, 10, 6, 7, 1, 5],
+ "start_colour": 11,
+ "shell": "/stadium/",
+ "props": "/(stage|FSX|dozer|bobcat|cam/camera)\\.jm",
+ "props_min_x": 60,
+ "keep_decals": "decal/(concrete|maingrass)\\.png",
+ "decals": {"floor": "decal/offtrack2.png", "lane": "decal/ontrack.png", "sand": "decal/sand.png"},
+ "tiles": {
+  "base": 0, "berm": 2, "berm_edge": 3, "gate_pad": 34,
+  "surfaces": {"dirt": [4, 5, 5], "whoops": [10, 11, 11], "sand": [18, 15, 16]}
+ },
+ "statues": {
+  "block": {"model": "statue/TuffBlocks/tuff-medium.jm", "texture": "statue/tuffblocks/tuff5.png", "shape": "statue/tuffblocks/tuff-long.shp"},
+  "inside_180": {"model": "statue/TuffBlocks/180P.jm", "texture": "statue/tuffblocks/180P.png", "shape": "statue/tuffblocks/180P.shp"},
+  "inside_90": {"model": "statue/TuffBlocks/90turnthing.jm", "texture": "statue/tuffblocks/90turnthing.png", "shape": "statue/tuffblocks/90turnthing.shp"},
+  "start_pad": {"model": "statue/startpad.jm", "texture": "statue/startpadblack.png"},
+  "start_structure": {"model": "statue/bhstart.jm", "texture": "statue/bhstart.png"},
+  "finish": {"model": "statue/Finish2.jm", "texture": "statue/Finish2.png"},
+  "net": {"model": "statue/nets.jm", "texture": "statue/nets.png"}
+ }
+}

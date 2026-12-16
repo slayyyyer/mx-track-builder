@@ -1,0 +1,39 @@
+{
+ "track": "oakhill2025",
+ "type": "mx",
+ "credit": "Oak Hill Raceway 2025 (oakhill2025) and the makers of the props it includes: gates, trees, banners, vehicles, dirt, sky. Ask before releasing a track that uses it.",
+ "copy_files": ["lighting"],
+ "gate": {"model": "statue/gate/gate.jm", "texture": "statue/gate/gate-nss.png"},
+ "pad_back": 3.5,
+ "start_extras": [
+  {"role": "gate_base", "ahead": -4.7, "faces": "back"}
+ ],
+ "finish_turn": 1.570796,
+ "dirt_colour": "#ad9879",
+ "decals": {"lane": "decal/sand2.png"},
+ "tiles": {"base": 3, "gate_pad": 1, "surfaces": {}},
+ "banner_textures": [
+  "statue/banners/banner-acerbis.png", "statue/banners/banner-RM.png", "statue/banners/banner-thor.png",
+  "statue/banners/banner-scott.png", "statue/banners/banner-VP.png", "statue/banners/banner-MBS.png"
+ ],
+ "paddock_textures": {
+  "semi": ["statue/vech/semi-PcKawi.png", "statue/vech/semi-RBKTM.png", "statue/vech/semi-Yamaha.png", "statue/vech/semi-YoshSuzuki.png", "statue/vech/semi-asterisk.png", "statue/vech/semiBh.png"],
+  "van": ["statue/vech/van1.png", "statue/vech/van2.png", "statue/vech/van3.png", "statue/vech/van4.png", "statue/vech/van5.png", "statue/vech/vanbh.png"],
+  "tent": ["Statue/tents/1.png", "Statue/tents/3.png", "Statue/tents/4.png", "Statue/tents/5.png", "Statue/tents/7.png", "Statue/tents/9.png"]
+ },
+ "statues": {
+  "start_pad": {"model": "statue/startpad.jm", "texture": "statue/startpadblack.png"},
+  "gate_base": {"model": "statue/gate/cd_startgatebase_mm.jm", "texture": "statue/gate/cd_startgatebase-repeat.png"},
+  "finish": {"model": "statue/finishbanner.jm", "texture": "statue/finishbanner.png"},
+  "stake": {"model": "statue/acerbis.stake.jm", "texture": "statue/acerbis.stake.png"},
+  "bale": {"model": "statue/bales/gp.bale.straight.jm", "texture": "statue/bales/gp.bale.white.png", "shape": "statue/bales/gp.bale.shp"},
+  "banner": {"model": "statue/banners/cd_banner-12x4-1post.jm", "texture": "statue/banners/banner-acerbis.png"},
+  "tree": {"model": "statue/trees/thundervalleylargetree.jm", "texture": "statue/trees/thundervalleytree1-repeat.png"},
+  "tree2": {"model": "statue/trees/bigtrunk.jm", "texture": "statue/trees/bigtrunk.png"},
+  "bush": {"model": "statue/shrub/shrub32.jm", "texture": "statue/shrub/shrubtex.png"},
+  "grass": {"model": "statue/trees/grass_15.jm", "texture": "statue/trees/grass3.png"},
+  "semi": {"model": "statue/vech/semi.jm", "texture": "statue/vech/semi-PcKawi.png"},
+  "van": {"model": "statue/vech/van.jm", "texture": "statue/vech/van1.png"},
+  "tent": {"model": "Statue/tents/ezup.jm", "texture": "Statue/tents/1.png"}
+ }
+}

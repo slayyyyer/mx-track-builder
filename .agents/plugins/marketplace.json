@@ -1,0 +1,12 @@
+{
+  "name": "mx-track-builder",
+  "interface": {"displayName": "MX Track Builder"},
+  "plugins": [
+    {
+      "name": "mx-track-builder",
+      "source": {"source": "local", "path": "./mx-track-builder"},
+      "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+      "category": "Creativity"
+    }
+  ]
+}

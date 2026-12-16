@@ -1,0 +1,24 @@
+{
+  "name": "mx-track-builder",
+  "version": "2.1.0",
+  "description": "Design, build, measure and tune MX Simulator supercross and outdoor tracks, using real sizes measured from installed tracks and feedback from the rider.",
+  "author": {"name": "slayyyyer", "url": "https://github.com/slayyyyer"},
+  "repository": "https://github.com/slayyyyer/mx-track-builder",
+  "license": "MIT",
+  "keywords": ["mx-simulator", "supercross", "motocross", "track"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "MX Track Builder",
+    "shortDescription": "Build and tune MX Simulator tracks",
+    "longDescription": "Lay out a supercross or outdoor track, build every file MX Simulator needs, check it, install it, then adjust jumps and whoops from what the rider says.",
+    "developerName": "slayyyyer",
+    "category": "Creativity",
+    "capabilities": ["Interactive", "Read", "Write"],
+    "websiteURL": "https://github.com/slayyyyer/mx-track-builder",
+    "defaultPrompt": [
+      "Build me a supercross track.",
+      "I can't skim the whoops on my track.",
+      "How big are the jumps on the tracks I ride?"
+    ]
+  }
+}

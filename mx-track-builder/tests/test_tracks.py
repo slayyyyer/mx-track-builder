@@ -4,6 +4,7 @@ Builds both examples and checks that broken track files are caught. Needs the tw
 tracks installed; those tests are skipped without them.
 """
 import hashlib
+import json
 import os
 import sys
 import tempfile
@@ -94,6 +95,13 @@ class Supercross(Base):
         self.assertIn("overlaps", p)
         self.assertIn("past the end", p)
 
+    def test_finish_run_leaves_the_start_open(self):
+        d = load("sx")
+        for p in d["start"]["path"][-3:]:            # start lane closer to the run from the finish
+            p[1] -= 8
+            p[2] += 4
+        self.assertNotIn("riding line", self.problems(d))
+
     def test_narrow_start_is_caught(self):
         d = load("sx"); d["start"]["path"][0][2] = 20
         self.assertIn("narrower than its 22 gates", self.problems(d))
@@ -119,6 +127,16 @@ class Outdoor(Base):
         for i in (0, 1, 2, 3):
             d["straights"][i]["radius"] = 20
         self.assertIn("ft apart", self.problems(d))
+
+
+class Packaging(unittest.TestCase):
+    def test_claude_and_codex_manifests_agree(self):
+        def load(*parts):
+            with open(os.path.join(ROOT, *parts), encoding="utf-8") as f:
+                return json.load(f)
+        a, b = load(".claude-plugin", "plugin.json"), load(".codex-plugin", "plugin.json")
+        for k in ("name", "version", "description", "license", "repository"):
+            self.assertEqual(a[k], b[k], k)
 
 
 class Safety(Base):

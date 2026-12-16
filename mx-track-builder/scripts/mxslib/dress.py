@@ -50,7 +50,7 @@ def start_lap_side(t):
 
 # ------------------------------------------------------------------ supercross
 def sx_statues(t):
-    S, P = Statues(t), t.pack
+    S, P, st = Statues(t), t.pack, t.start
     colours, off = P["block_colours"] * 9, P["block_offset"]
 
     def block(x, z, dx, dz, c):
@@ -76,8 +76,12 @@ def sx_statues(t):
         n = max(1, int(round(L / 17)))
         for k in range(n):
             s = (k + 0.5) * L / n
-            block(a[0] + ux * s - uz * off, a[1] + uz * s + ux * off, ux, uz, 5)
-    st, lap_side = t.start, start_lap_side(t)
+            x, z = a[0] + ux * s - uz * off, a[1] + uz * s + ux * off
+            q, lat = st.local(x, z)
+            mid, half = st.mid(q)
+            if not (0 < q < st.length and abs(lat - mid) < half - 2):   # leave the start straight open
+                block(x, z, ux, uz, 5)
+    lap_side = start_lap_side(t)
     for q in np.arange(17, st.length + 10, 16.5):    # both sides of the start, until the lap joins
         for side in (-1, 1):
             if side == lap_side and q >= st.open_from:

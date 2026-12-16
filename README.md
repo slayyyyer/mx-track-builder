@@ -1,6 +1,6 @@
 # MX Track Builder
 
-A Claude Code plugin for making MX Simulator tracks, supercross and outdoor. Ask for a track, ride it, say what felt wrong, and Claude changes it.
+A plugin for Claude Code and Codex that makes MX Simulator tracks, supercross and outdoor. Ask for a track, ride it, say what felt wrong, and it gets changed.
 
 - **build-track** lays out a track from one short YAML file of straights, corners and jumps, then builds everything the game needs: terrain, dirt, gates, blocks or trees, and a picture from above.
 - **tune-track** turns feedback like "can't skim the whoops" into the right change.
@@ -18,14 +18,23 @@ No game assets are included. Built tracks point at models and textures in those 
 
 ## Install
 
+Claude Code:
+
 ```
 /plugin marketplace add slayyyyer/mx-track-builder
 /plugin install mx-track-builder@mx-track-builder
 ```
 
+Codex:
+
+```
+codex plugin marketplace add slayyyyer/mx-track-builder
+codex plugin add mx-track-builder@mx-track-builder
+```
+
 Start a new session, then ask for a track.
 
-## Without Claude
+## Without an assistant
 
 From the inner `mx-track-builder` folder:
 

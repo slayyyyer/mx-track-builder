@@ -13,7 +13,7 @@ A track is one YAML file. The tool turns it into a complete folder the game can 
 python "${CLAUDE_PLUGIN_ROOT}/scripts/mxs.py" COMMAND ...
 ```
 
-If `${CLAUDE_PLUGIN_ROOT}` is not filled in, the script is two folders up from this file, in `scripts/`. It needs Python 3 with numpy, pillow and PyYAML. On Windows plain `python` is often a Store stub that does nothing; try `py -3`, then `%LOCALAPPDATA%\Python\bin\python.exe`.
+Claude Code fills in `${CLAUDE_PLUGIN_ROOT}`. In Codex, or wherever it still shows as a variable, replace it with the full path of the folder two levels above the one holding this file. `examples/`, `references/` and `packs/` are in that folder too. It needs Python 3 with numpy, pillow and PyYAML. On Windows plain `python` is often a Store stub that does nothing; try `py -3`, then `%LOCALAPPDATA%\Python\bin\python.exe`.
 
 | Command | What it does |
 |---|---|
@@ -37,9 +37,15 @@ If `${CLAUDE_PLUGIN_ROOT}` is not filled in, the script is two folders up from t
 7. **Install, verify, load-test** (below).
 8. **Report** lap length, what is on each straight, whose assets it borrows, and that only the rider can judge feel. Ask for one lap of feedback, then use the `tune-track` skill.
 
-## Installing from the Claude desktop app
+## Installing
 
-Windows gives the desktop app a private copy of AppData, so files it writes there may never reach the game. Run `install` through the user's terminal panel (`run_in_terminal`) if you have it; otherwise give the user the command. That tool accepts literal paths only: no `$env:` or `$HOME`. Then run `verify`.
+`install` writes to MX Simulator's folder in AppData, outside the working folder. Windows can give a desktop app (Claude or Codex) a private copy of AppData, so files written from there may never reach the game.
+
+- **You have a tool that types into the user's own terminal** (`run_in_terminal` in Claude): run `install` with it. It accepts literal paths only: no `$env:` or `$HOME`.
+- **You are in a desktop app without one:** give the user the full `install` command to run in PowerShell, and wait for them to say it ran.
+- **You are in a command-line session:** run it yourself. In Codex, `install` and `loadtest` need approval to run outside the sandbox.
+
+Then run `verify`.
 
 ## When install refuses
 

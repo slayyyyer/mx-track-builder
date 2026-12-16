@@ -1,6 +1,6 @@
 {
   "name": "mx-track-builder",
-  "description": "MX Simulator track building for Claude Code.",
+  "description": "MX Simulator track building for Claude Code and Codex.",
   "owner": {"name": "slayyyyer"},
   "plugins": [
     {

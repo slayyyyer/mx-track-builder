@@ -42,3 +42,7 @@ Tests: `python -m unittest discover -s tests`, also from the inner folder.
 ## Version 2
 
 Version 2 is a rewrite and does not read version 1 track files. Version 1 is in this repository's history.
+
+## License
+
+[MIT](LICENSE). It covers this plugin only, not the models, textures and tracks it borrows from, which belong to their makers.

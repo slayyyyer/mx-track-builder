@@ -7,6 +7,7 @@ import re
 import numpy as np
 import yaml
 
+from .art import Art
 from .shapes import PRESETS, SpecError, expand
 
 PLUGIN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -171,6 +172,7 @@ class Track:
         self.finish_at = float(fin["at"])
         if not 0 < self.finish_at < self.legs[self.finish_leg].L:
             raise SpecError("finish.at is past the end of its straight")
+        self.art = Art(self, d.get("art"))
 
     def _berm(self, sweep, spec):
         if spec is not None:

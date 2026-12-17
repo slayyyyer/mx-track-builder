@@ -168,6 +168,76 @@ class Outdoor(Base):
         self.assertIn("ft apart", self.problems(d))
 
 
+@unittest.skipUnless(HAVE["mx"], "oakhill2025 is not installed")
+class Artwork(Base):
+    def track(self, art, size=(64, 64)):
+        os.makedirs(os.path.join(self.dir, "pics"), exist_ok=True)
+        Image.new("RGBA", size, "red").save(os.path.join(self.dir, "pics", "a.png"))
+        return self.spec(dict(load("mx"), art=dict(art, folder="pics")))
+
+    def test_skins_and_paint_reach_the_track(self):
+        p = self.track({"skins": {"banner": ["a.png"], "finish": "a.png"},
+                        "paint": [{"image": "a.png", "xz": [1000, 700], "size": 100},
+                                  {"image": "a.png", "straight": 1, "at": 80, "size": 20}]})
+        t, out, _ = build(p, self.dir)
+        self.assertEqual(check(p, self.dir)[0], [])
+        with open(os.path.join(out, "statues")) as f:
+            props = f.read()
+        self.assertNotIn("banner-thor", props)
+        self.assertIn(f"finishbanner.jm @{t.name}/art-a.png", props)
+        with open(os.path.join(out, "decals")) as f:
+            x, z, a = map(float, f.read().splitlines()[-1].replace("[", "").replace("]", "").split()[:3])
+        leg = t.legs[0]
+        self.assertAlmostEqual(x, leg.at(80)[0], 3)
+        self.assertAlmostEqual(-np.sin(a), leg.ux, 4)    # the top of the picture points the way you ride
+        self.assertAlmostEqual(-np.cos(a), leg.uz, 4)
+
+    def test_own_models_sky_and_ground(self):
+        self.track({})
+        pics = os.path.join(self.dir, "pics")
+        with open(os.path.join(pics, "m.jm"), "w") as f:
+            f.write("JM1\n0 0 0 0 0\n3 1\n" + "0 0 0 0 1 0 0 0\n" * 3 + "0\n1\n2\n")
+        with open(os.path.join(pics, "light.txt"), "w") as f:
+            f.write("sun_vector [ 0 1 0 ]\nsun_color [ 1 1 1 ]\nambient [ 0.2 0.2 0.2 ]\nsky_n @art/a.png\n")
+        prop = {"model": "m.jm", "texture": "a.png"}
+        d = load("mx")
+        d["ground"] = dict(d.get("ground") or {}, grid={"colour": "#00ffff"}, glow={"colour": "#ff00ff"})
+        d["art"] = {"folder": "pics", "lighting": "light.txt", "skins": {"finish": prop}, "edge": [dict(prop, every=200)],
+                    "props": [dict(prop, xz=[1000, 700], y=5), dict(prop, straight=1, at=10, count=3, every=20)]}
+        p = self.spec(d)
+        t, out, _ = build(p, self.dir)
+        self.assertEqual(check(p, self.dir)[0], [])
+        with open(os.path.join(out, "lighting")) as f:
+            self.assertIn(f"sky_n @{t.name}/art-a.png", f.read())
+        with open(os.path.join(out, "statues")) as f:
+            own = [q for q in f.read().splitlines() if f"@{t.name}/art-m.jm @{t.name}/art-a.png null" in q]
+        self.assertGreater(len(own), 5 + 10)
+        self.assertTrue(any(q.startswith("[1000.000000 5.000000 700.000000]") for q in own))
+        self.assertTrue(os.path.exists(os.path.join(out, "art-m.jm")))
+
+    def test_props_stay_within_half_a_turn(self):
+        """The game draws a prop the wrong way round when its angle is past pi: a finish arch stood sideways."""
+        for name in ("sx", "mx"):
+            _, out, _ = build(self.spec(load(name)), self.dir)
+            with open(os.path.join(out, "statues")) as f:
+                for q in f.read().splitlines():
+                    if q.startswith("["):
+                        self.assertLessEqual(abs(float(q.split("]")[1].split()[0])), np.pi + 1e-5, q)
+
+    def test_bad_art_explains_itself(self):
+        spot = {"image": "a.png", "xz": [1000, 700], "size": 100}
+        for art, size, text in (({"paint": [spot]}, (60, 60), "each side must be"),
+                                ({"paint": [spot]}, (64, 128), "must be square"),
+                                ({"paint": [dict(spot, image="b.png")]}, (64, 64), "does not exist"),
+                                ({"skins": {"bannner": "a.png"}}, (64, 64), "no prop called"),
+                                ({"paint": [dict(spot, sise=4)]}, (64, 64), "does not take"),
+                                ({"props": [{"texture": "a.png", "xz": [9, 9]}]}, (64, 64), "needs model"),
+                                ({"props": [{"model": "no.jm", "texture": "a.png", "xz": [9, 9]}]}, (64, 64), "does not exist")):
+            with self.subTest(text), self.assertRaises(SpecError) as e:
+                Track(self.track(art, size))
+            self.assertIn(text, str(e.exception))
+
+
 class Packaging(unittest.TestCase):
     def test_claude_and_codex_manifests_agree(self):
         def load(*parts):
@@ -197,9 +267,11 @@ class Safety(Base):
                 game.install(built)
             self.assertEqual(os.listdir(os.path.join(root, "T")), [])
             game.install(built, adopt=True)
-            lap = os.path.join(root, "T", "lastlap.mxdemo")
-            open(lap, "w").close()
+            lap, old = (os.path.join(root, "T", f) for f in ("lastlap.mxdemo", "art-old.png"))
+            for f in (lap, old):
+                open(f, "w").close()
             game.install(built)
+            self.assertFalse(os.path.exists(old))    # artwork dropped from the track goes
             self.assertTrue(os.path.exists(lap))     # lap recordings survive
             self.assertEqual(game.verify(built), [])
             with open(os.path.join(root, "T", "desc"), "w") as f:

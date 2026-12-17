@@ -7,8 +7,12 @@ import numpy as np
 from PIL import Image
 
 from .layout import dist_to
-from .shapes import smooth
+from .shapes import half_turn, smooth
 from .terrain import noise
+
+
+def lighting(t):
+    return t.art.lighting or read(t, "lighting")
 
 
 def read(t, name):
@@ -22,13 +26,19 @@ def along(dx, dz):
 
 class Statues:
     def __init__(self, t):
-        self.t, self.out, self.root = t, [], t.pack["track"]
+        self.t, self.out, self.root, self.used = t, [], t.pack["track"], {}
 
     def put(self, x, z, ang, role, tex=None, y=0.0):
         r = self.t.pack["statues"][role]
         png, shp = tex or r["texture"], r.get("shape")
-        tail = f"@{self.root}/{shp}" if shp else "null"
-        self.out.append(f"[{x:.6f} {y:.6f} {z:.6f}] {ang:.6f} @{self.root}/{r['model']} @{self.root}/{png} {tail}")
+        own, jm = self.t.art.skins.get(role), self.t.art.models.get(role)
+        if own and not png.startswith("@"):          # the track's own artwork, in turn
+            k = self.used[role] = self.used.get(role, -1) + 1
+            png = self.t.art.ref(own[k % len(own)])
+        png = png if png.startswith("@") else f"@{self.root}/{png}"
+        tail = f"@{self.root}/{shp}" if shp and not jm else "null"
+        model = self.t.art.ref(jm) if jm else f"@{self.root}/{r['model']}"
+        self.out.append(f"[{x:.6f} {y:.6f} {z:.6f}] {half_turn(ang):.6f} {model} {png} {tail}")
 
 
 def start_props(t, S):
@@ -117,6 +127,11 @@ def decal(x, z, a, size, ref):
     return f"[{x:.6f} {z:.6f}] {a:.6f} {size:.6f} 1.000000 {ref}"
 
 
+def paint_decals(t):
+    """The track's own ground paint, laid on top of the dirt. The top of each picture points along (ux, uz)."""
+    return [decal(p.x, p.z, p.angle, p.size, t.art.ref(p.image)) for p in t.art.paint]
+
+
 def sx_decals(t):
     rng = np.random.default_rng(t.seed)
     P = t.pack
@@ -161,7 +176,7 @@ def mx_statues(t):
     def edge(x, z, ang, role, tex=None):             # only where it is clear of every lane
         if dist_to(path, x, z) > t.half - 0.5 and not in_start(x, z, -1):
             S.put(x, z, ang, role, tex)
-    ads, b = P["banner_textures"], 0
+    ads, b = [t.art.ref(f) for f in t.art.skins.get("banner", [])] or P["banner_textures"], 0
     for leg in t.legs:
         ang = along(leg.ux, leg.uz)
         n = max(2, int(leg.L / 24))
@@ -226,6 +241,8 @@ def mx_statues(t):
                 continue
             if pad and pad[0] - 45 < x < pad[0] + 215 and pad[1] - 60 < z < pad[1] + 190:
                 continue
+            if t.art.covers(x, z, 18 if role.startswith("tree") else 4):
+                continue
             if any((x - a) ** 2 + (z - c) ** 2 < apart * apart for a, c in made):
                 continue
             made.append((x, z))
@@ -239,7 +256,7 @@ def mx_statues(t):
 
 def mx_decals(t):
     rng = np.random.default_rng(t.seed)
-    ref = f"@{t.pack['track']}/{t.pack['decals']['lane']}"
+    ref = t.art.ref(t.art.dirt) if t.art.dirt else f"@{t.pack['track']}/{t.pack['decals']['lane']}"
     out = [decal(t.world / 2, t.world / 2, 0.0, t.world, f"@{t.name}/ground.png")]
     spin = lambda: rng.uniform(-math.pi, math.pi)
     for x, z in t.path(6.0):
@@ -252,6 +269,27 @@ def mx_decals(t):
             x, z = st.world(q, m + l)
             out.append(decal(x + rng.uniform(-3, 3), z + rng.uniform(-3, 3), spin(), 30, ref))
     return out
+
+
+def lines(t, out, X, Z, d, g):
+    """Glowing lines on the ground: `grid` squares off the track, `glow` stripes beside the dirt."""
+    rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], np.float32)
+
+    def add(m, colour):
+        for k in range(3):
+            out[..., k] = np.clip(out[..., k] * (1 - m) + colour[k] * m, 0, 255)
+    v = g.get("grid")
+    if v:
+        n, w = float(v.get("every", 64)), float(v.get("width", 1.5))
+        a = np.minimum(np.abs((X + n / 2) % n - n / 2), np.abs((Z + n / 2) % n - n / 2))
+        m = np.maximum(np.clip(w / 2 + .5 - a, 0, 1) * .9, .3 * np.exp(-np.maximum(a - w / 2, 0) / 2.2))
+        add((m * smooth((d - t.half - 12) / 14)).astype(np.float32), rgb(v["colour"]))
+    v = g.get("glow")
+    if v:
+        a = np.abs(d - t.half - float(v.get("offset", 8)))
+        w = float(v.get("width", 1.6))
+        m = np.maximum(np.clip(w / 2 + .5 - a, 0, 1), .45 * np.exp(-np.maximum(a - w / 2, 0) / 2.5))
+        add(m.astype(np.float32), rgb(v["colour"]))
 
 
 def ground_image(t, D, size=4096):
@@ -274,17 +312,21 @@ def ground_image(t, D, size=4096):
     m, w = st.mid(np.clip(q, 0, st.length))
     e = np.hypot(np.maximum(np.abs(lat - m) - w, 0), np.maximum(np.maximum(-35 - q, q - st.length), 0))
     lane = np.maximum(lane, 1 - smooth((e + wob * .6 - 3) / 9))
+    e0 = e + t.half                                  # distance from the dirt, counting the start straight
     pad = t.dress.get("paddock")
     if pad:
         e = np.hypot(np.maximum(np.maximum(pad[0] - 30 - X, X - pad[0] - 190), 0),
                      np.maximum(np.maximum(pad[1] - 40 - Z, Z - pad[1] - 170), 0))
         worn = np.maximum(worn, .8 * (1 - smooth((e + wob * 2) / 25)))
+    worn *= float(g.get("worn", 1))
     a = np.maximum(lane, worn)
     grain = rng.normal(0, 1, (size, size)).astype(np.float32) * (5 - 2 * lane)
     out = np.zeros((size, size, 3), np.uint8)
     for k in range(3):
         c = green[k] * (1 - mix) + dry[k] * mix
         out[..., k] = np.clip(c * (1 - a) + dirt[k] * (1 + .05 * c2) * a + grain, 0, 255)
+    if g.get("grid") or g.get("glow"):
+        lines(t, out, X, Z, np.minimum(d, e0), g)
     return Image.fromarray(out)
 
 

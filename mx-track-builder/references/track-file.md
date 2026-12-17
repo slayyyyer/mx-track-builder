@@ -79,6 +79,48 @@ In supercross build doubles and triples from `triple_lip`, `triple_middle`, `tri
 
 `finish: {straight: 9, at: 65.5}` puts the line on a lip. Straights are numbered as listed in the file. On an outdoor track put it before the start merges in.
 
+## Art
+
+Your own pictures, for either type of track:
+
+```yaml
+art:
+  folder: MyTrack_art                  # beside the track file
+  skins:                               # replace the borrowed logos; a list is used in turn
+    banner: [a.png, b.png]
+    finish: finish.png
+  paint:
+    - {image: robot.png, xz: [700, 520], size: 270, turn: 12}   # on the grass; turn is clockwise
+    - {image: send.png, straight: 2, at: 86, size: 24, side: 0} # on the track, upright to the rider
+```
+
+`skins` takes any prop name under `statues` in the pack. Start from the borrowed texture so the picture lands in the right place: an outdoor banner has two cloth strips, one per side. Paint pictures are square with see-through backgrounds. Every side must be 32, 64 ... 4096 px. Trees and grass keep clear of `xz` paint, and `check` notes any that laps onto the riding line. Takeoff paint reads best about 11 ft before the crest. Draw original artwork; leave out real company logos.
+
+To change the whole world rather than just the signs:
+
+```yaml
+ground:
+  grid: {every: 64, width: 1.5, colour: "#19c9e6"}              # glowing squares off the track (mx)
+  glow: {offset: 9, width: 1.8, colour: "#ff2fb3"}              # a glowing stripe down both sides (mx)
+  worn: 0.45                                                    # less bare dirt beside the track
+art:
+  folder: MyTrack_art
+  lighting: lighting.txt     # sun, ambient, fog and sky; write @art/sky-n.png for a picture in the folder
+  dirt: dust.png             # the soft dirt patch the track surface is painted with
+  skins:
+    finish: {model: finish.jm, texture: future.png}             # a new shape as well as a new picture
+  edge:                      # one model repeated down both sides of the lap
+    - {model: pylon.jm, texture: future.png, every: 96, offset: 36, start: 0}
+  props:                     # placed like paint; y lifts it, room keeps trees away
+    - {model: tower.jm, texture: future.png, xz: [300, 200], turn: 8, room: 34}
+    - {model: ring.jm, texture: future.png, straight: 10, at: 40, count: 4, every: 180}
+```
+
+- **Models** are text: `JM1`, a line of five numbers (`0 0 0 0 0`), a line with the vertex and triangle counts, then one `x y z nx ny nz u v` line per vertex and one index per line, three per triangle. Feet, y up, +z forward. Give glowing parts normals that point straight up so they stay bright. The outdoor finish prop is laid out along z instead of x.
+- **Riders pass through** your own models, so keep them off the racing line unless they span it.
+- **Sky pictures** are cube faces: n, e, s, w read left to right as you turn clockwise, and the foot of `u` points north.
+- **In low light jumps are hard to see.** Paint a bright band on each crest, about 3 ft deep and fading down the take-off face. Thinner lines wash out at riding height.
+
 ## Dress
 
 sx: `nets` (corner numbers with a catch net), `keep_props_outside: [x0, z0, x1, z1]` (where the stadium's own props may stay).

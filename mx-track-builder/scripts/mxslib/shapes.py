@@ -4,6 +4,11 @@ import math
 import numpy as np
 
 
+def half_turn(a):
+    """The same angle between -pi and pi. The game draws a prop the wrong way round beyond that."""
+    return a if -math.pi <= a <= math.pi else (a + math.pi) % (2 * math.pi) - math.pi
+
+
 class SpecError(ValueError):
     pass
 

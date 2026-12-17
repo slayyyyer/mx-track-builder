@@ -37,6 +37,10 @@ Claude Code fills in `${CLAUDE_PLUGIN_ROOT}`. In Codex, or wherever it still sho
 7. **Install, verify, load-test** (below).
 8. **Report** lap length, what is on each straight, whose assets it borrows, and that only the rider can judge feel. Ask for one lap of feedback, then use the `tune-track` skill.
 
+## Custom artwork
+
+For themed banners, decals or painted ground, use the `art` section in `references/track-file.md`. Draw the pictures with a small Pillow script kept in the art folder, look at them on one contact sheet before placing them, then check the track picture, which shows the paint. The same section also covers your own sky, light and 3D models; look at those in the game, not just in the picture.
+
 ## Installing
 
 `install` writes to MX Simulator's folder in AppData, outside the working folder. Windows can give a desktop app (Claude or Codex) a private copy of AppData, so files written from there may never reach the game.

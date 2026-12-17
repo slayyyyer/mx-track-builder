@@ -30,6 +30,7 @@ def check(spec, outdir):
     H = b.heights()
     layout(t, b, bad, note)
     props(t, out, bad)
+    paint(t, note)
     joins(t, H, bad)
     ride(t, H, bad, note)
     return bad, note
@@ -98,6 +99,14 @@ def layout(t, b, bad, note):
 
 
 SOLID = re.compile(r"/(tuff|180P|90turn|thundervalley|bigtrunk|shrub|semi|van\.|ezup|cd_banner|gp\.bale)", re.I)
+
+
+def paint(t, note):
+    P = t.path(1.0)
+    for p in t.art.paint:
+        if p.free and dist_to(P, p.x, p.z) < p.size / 2 + t.half:
+            note.append(f"{p.image} at ({p.x:.0f}, {p.z:.0f}) is painted partly on the riding line; "
+                        "make it smaller, move it, or place it by straight if you want that")
 
 
 def props(t, out, bad):

@@ -73,7 +73,7 @@ def timing(t, cps, first, normal):
 
 
 def shading(t, H, out):
-    light = dict(re.findall(r"^(\w+)\s+\[([^\]]+)\]", dress.read(t, "lighting"), re.M))
+    light = dict(re.findall(r"^(\w+)\s+\[([^\]]+)\]", dress.lighting(t), re.M))
     v = lambda k: np.array(list(map(float, light[k].split())))
     sun, col, amb = v("sun_vector"), v("sun_color"), v("ambient")
     gz, gx = np.gradient(H, t.scale)
@@ -131,8 +131,14 @@ def preview(t, H, path):
     im = Image.fromarray(np.clip(h[i[1]:i[3], i[0]:i[2], None] * np.array([176, 140, 104.]), 0, 255).astype(np.uint8))
     K = 1700 / max(im.size)
     im = im.resize((int(im.width * K), int(im.height * K)), Image.LANCZOS)
-    d = ImageDraw.Draw(im)
     q = lambda x, z: ((x - x0) / t.scale * K, (z - z0) / t.scale * K)
+    for a in t.art.paint:
+        s = max(2, int(a.size / t.scale * K))
+        with Image.open(t.art.path(a.image)) as src:
+            pic = src.convert("RGBA").resize((s, s)).rotate(math.degrees(a.angle), expand=True)
+        u, v = q(a.x, a.z)
+        im.paste(pic, (int(u - pic.width / 2), int(v - pic.height / 2)), pic)
+    d = ImageDraw.Draw(im)
 
     def label(x, z, text):
         b = d.textbbox(q(x, z), text, anchor="mm", font_size=19)
@@ -181,8 +187,9 @@ def build(spec, outdir):
     cps, first, normal = checkpoints(t)
     write("timing_gates", timing(t, cps, first, normal))
     sx = t.kind == "sx"
-    st = dress.sx_statues(t) if sx else dress.mx_statues(t)
-    dc = dress.sx_decals(t) if sx else dress.mx_decals(t)
+    st = (dress.sx_statues(t) if sx else dress.mx_statues(t)) + t.art.statues()
+    dc = (dress.sx_decals(t) if sx else dress.mx_decals(t)) + dress.paint_decals(t)
+    t.art.copy(out)
     write("statues", "\n".join(st) + "\n")
     write("decals", "\n".join(dc) + "\n")
     if sx:
@@ -200,6 +207,8 @@ def build(spec, outdir):
     for f in t.pack["copy_files"]:
         with open(os.path.join(t.src, f), "rb") as a, open(os.path.join(out, f), "wb") as b:
             b.write(a.read())
+    if t.art.lighting:
+        write("lighting", t.art.lighting)
     pic = os.path.join(outdir, t.name + "_layout.png")
     preview(t, H, pic)
     return t, out, dict(lap=t.lap(), gates=len(normal), statues=len(st), decals=len(dc),

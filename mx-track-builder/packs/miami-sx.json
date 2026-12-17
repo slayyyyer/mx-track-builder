@@ -19,7 +19,7 @@
  "keep_decals": "decal/(concrete|maingrass)\\.png",
  "decals": {"floor": "decal/offtrack2.png", "lane": "decal/ontrack.png", "sand": "decal/sand.png"},
  "tiles": {
-  "base": 0, "berm": 2, "berm_edge": 3, "gate_pad": 34,
+  "base": 0, "berm": 2, "berm_edge": 3, "berm_jump": 6, "gate_pad": 34,
   "surfaces": {"dirt": [4, 5, 5], "whoops": [10, 11, 11], "sand": [18, 15, 16]}
  },
  "statues": {

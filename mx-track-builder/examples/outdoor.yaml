@@ -18,30 +18,30 @@ straights:
     corner: [1500, 1150]
     radius: 70
     features:
-      - {shape: double, at: 75, gap: 72}
+      - {shape: double, at: 65, gap: 76}
   - {name: Top hairpin, corner: [1360, 1150], radius: 70}
   - name: Drop back
     corner: [1360, 1480]
     radius: 75
     features:
-      - {shape: single, at: 60}
+      - {shape: single, at: 58}
   - {name: Low hairpin, corner: [1210, 1480], radius: 75}
   - name: Long climb
     corner: [1210, 960]
     radius: 70
     features:
-      - {shape: table, at: 60}
-      - {shape: single, at: 215}
+      - {shape: table, at: 55}
+      - {shape: single, at: 205}
   - name: Across the ridge
     corner: [1650, 900]
     radius: 75
     features:
-      - {shape: triple, at: 70, gap: 105}
+      - {shape: triple, at: 60, gap: 112}
   - name: Big hill
     corner: [1700, 420]
     radius: 80
     features:
-      - {shape: stepup, at: 110}
+      - {shape: stepup, at: 100}
   - name: Skyline
     corner: [1250, 330]
     radius: 70
@@ -51,13 +51,13 @@ straights:
     corner: [1180, 740]
     radius: 80
     features:
-      - {shape: double, at: 75, gap: 74}
+      - {shape: double, at: 65, gap: 76}
   - {name: Valley hairpin, corner: [1030, 740], radius: 80}
   - name: Second climb
     corner: [980, 300]
     radius: 70
     features:
-      - {shape: table, at: 90}
+      - {shape: table, at: 85}
   - name: Back straight
     corner: [480, 380]
     radius: 75
@@ -67,18 +67,18 @@ straights:
     corner: [520, 820]
     radius: 70
     features:
-      - {shape: double, at: 80, gap: 76}
+      - {shape: double, at: 72, gap: 80}
   - name: Infield
     corner: [900, 900]
     radius: 60
     features:
-      - {shape: single, at: 55}
+      - {shape: single, at: 50}
       - {shape: single, at: 140}
   - name: Short chute
     corner: [940, 1180]
     radius: 65
     features:
-      - {shape: small, at: 55}
+      - {shape: small, at: 52}
   - name: Rollers
     corner: [420, 1120]
     radius: 70
@@ -88,15 +88,15 @@ straights:
     corner: [440, 1440]
     radius: 70
     features:
-      - {shape: single, at: 65}
+      - {shape: single, at: 60}
   - name: Finish
     corner: [1500, 1640]
     radius: 90
     features:
-      - {shape: small, at: 70}
-      - {shape: table, at: 160}
-      - {shape: double, at: 320, gap: 70}
-      - {shape: single, at: 540}
+      - {shape: small, at: 65}
+      - {shape: table, at: 150}
+      - {shape: double, at: 314.7, gap: 74}
+      - {shape: single, at: 535}
 
 finish: {straight: 18, at: 342}
 

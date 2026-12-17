@@ -32,8 +32,11 @@ Run `straights T.yaml` first for current sizes (see the `build-track` skill for 
 | Too steep | Face angle | `up` down 4 to 6 deg |
 | Too big | Height | `height` down a fifth; a set-up bump before a big jump can drop by half |
 | Coming up short, casing | Gap too long | Landing 5 to 8 ft closer |
-| Overjumping | Gap too short for the speed | Landing 5 to 8 ft further, or longer `top` |
+| Overjumping | Gap too short for the speed | Landing 5 to 8 ft further, or a longer `ease_out` |
 | Doubles or triples too close together | `gap` too short | `gap` up 10 to 15 ft on a double, 20 on a triple, shortest ones first |
+| Flat spot on top, jumps feel square | `top` too short for the height, or a deck where a jump was meant | `top` up 2 to 4 ft; use `table`, not a `stepdeck`, in a rhythm |
+| Rough between jumps | Odd flat pockets, or a run-out that stops short | Use `rhythm` with `gap` 0 to 4; `ease_out` up 3 ft |
+| Jumps look pasted on (outdoor) | Faces too steep for the height | `up` and `down` down 3 to 4 deg, `ease_in` and `ease_out` up 4 ft |
 | Can't settle before the corner | No braking room | Drop or move the last feature |
 
 Override one obstacle in place, leaving the others alone: `{shape: single, at: 6, height: 2.0, up: 13}`. Changing the preset under `shapes:` changes every one of them.

@@ -10,36 +10,22 @@ lanes:                       # from/to are [x, z] in feet; `at` is feet from the
     to: [137, 222]
     turn_in: {center: [173, 404], radius: 36, facing: 135, sweep: 90, berm: 6.5}
     features:
-      - {shape: single, at: 4}
-      - {shape: single, at: 41}
-      - {shape: table, at: 76}
-      - {shape: single, at: 121}
+      - {rhythm: [single, single, table, single], at: 2, gap: 1}
   - name: Step up
     from: [177, 222]
     to: [177, 352]
     features:
-      - {shape: single, at: 2}
-      - {shape: single, at: 38}
-      - {shape: table, at: 73}
+      - {rhythm: [single, single, table], at: 1, gap: 0}
   - name: Table over
     from: [217, 352]
     to: [217, 224]
     features:
-      - {shape: single, at: 2}
-      - {shape: table, at: 37}
-      - {shape: single, at: 81}
+      - {rhythm: [single, table, single], at: 1, gap: 1}
   - name: Main rhythm
     from: [245, 196]
     to: [557, 196]
     features:
-      - {shape: single, at: 4}
-      - {shape: single, at: 41}
-      - {shape: table, at: 76}
-      - {shape: single, at: 120}
-      - {shape: single, at: 157}
-      - {shape: table, at: 192}
-      - {shape: single, at: 236}
-      - {shape: single, at: 271}
+      - {rhythm: [single, single, table, single, single, table, single, single], at: 3, gap: 0}
   - name: Whoops
     from: [557, 236]
     to: [284, 236]
@@ -50,21 +36,16 @@ lanes:                       # from/to are [x, z] in feet; `at` is feet from the
     from: [284, 276]
     to: [557, 276]
     features:
-      - {shape: triple_lip, at: 14}
-      - {shape: triple_middle, at: 60}
-      - {shape: triple_landing, at: 101}
-      - {shape: single, at: 163}
-      - {shape: table, at: 198}
+      - {shape: triple_lip, at: 10}
+      - {shape: triple_middle, at: 55.7}
+      - {shape: triple_landing, at: 97}
+      - {shape: single, at: 155}
+      - {shape: table, at: 190}
   - name: On-off
     from: [557, 316]
     to: [284, 316]
     features:
-      - {shape: single, at: 4}
-      - {shape: onoff, at: 38}
-      - {shape: single, at: 113}
-      - {shape: table, at: 148}
-      - {shape: single, at: 193}
-      - {shape: single, at: 229}
+      - {rhythm: [single, onoff, single, table, single, single], at: 2, gap: 0}
   - name: Sand rollers
     from: [284, 356]
     to: [547, 356]
@@ -75,9 +56,9 @@ lanes:                       # from/to are [x, z] in feet; `at` is feet from the
     from: [547, 396]
     to: [270, 396]
     features:
-      - {shape: small, at: 6}
-      - {shape: triple_lip, at: 47}
-      - {shape: finish_landing, at: 117}
+      - {shape: small, at: 4}
+      - {shape: triple_lip, at: 44.2}
+      - {shape: finish_landing, at: 111}
 
 finish: {straight: 9, at: 65.5}
 

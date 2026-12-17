@@ -21,12 +21,13 @@ from mxslib import game, measure  # noqa: E402
 from mxslib.build import MARK, build  # noqa: E402
 from mxslib.check import check  # noqa: E402
 from mxslib.layout import SpecError, Track, game_dir  # noqa: E402
+from mxslib.shapes import PRESETS, Item, expand  # noqa: E402
 
 EX = {k: os.path.join(ROOT, "examples", f) for k, f in (("sx", "baker-sx.yaml"), ("mx", "outdoor.yaml"), ("angled", "angled-sx.yaml"))}
 HAVE = {"sx": os.path.isdir(os.path.join(game_dir(), "26BHFSXRd1Miami")),
         "mx": os.path.isdir(os.path.join(game_dir(), "oakhill2025"))}
 # terrain of the BakerSX the rider tuned
-BAKER_TERRAIN = "7f65c9e2cb642660df79276ba34c122dc19bc31a70a5ca5082f9d3eeb932a2ce"
+BAKER_TERRAIN = "de4357fc3253cf51fee076e44f02c86107ccea872a349039be8069611f452ec2"
 
 
 def load(kind):
@@ -61,8 +62,8 @@ class Layout(Base):
     def test_bad_files_explain_themselves(self):
         d = load("sx"); d["name"] = "../oops"; self.bad(d, "name must be")
         d = load("sx"); d["type"] = "enduro"; self.bad(d, "type must be")
-        d = load("sx"); d["lanes"][1]["features"][0]["shape"] = "quad"; self.bad(d, "unknown shape")
-        d = load("sx"); d["lanes"][1]["features"][0]["heigth"] = 3; self.bad(d, "does not take")
+        d = load("sx"); d["lanes"][5]["features"][0]["shape"] = "quad"; self.bad(d, "unknown shape")
+        d = load("sx"); d["lanes"][5]["features"][0]["heigth"] = 3; self.bad(d, "does not take")
         d = load("sx"); d["lanes"][2]["from"] = [217, 330]; self.bad(d, "level with each other")
         d = load("mx"); d["straights"][6]["corner"] = [1652, 880]; self.bad(d, "part of a hairpin")
         d = load("mx"); d["finish"]["at"] = 5000; self.bad(d, "past the end")
@@ -75,6 +76,41 @@ class Layout(Base):
     def test_whoops_expand(self):
         its = [i for leg in Track(EX["sx"]).legs for i in leg.items if i.name == "whoop"]
         self.assertEqual([i.params["height"] for i in its], [1.3, 1.9] + [2.3] * 9 + [1.9])
+
+
+class Shapes(unittest.TestCase):
+    """A rider called the first version's jumps flat on top, rough in between and photoshopped in."""
+    # sharpest top on real tracks is about 0.13 (sx) and 0.05 (mx); lips are sharper on purpose
+    LIMIT = {"sx": 0.2, "mx": 0.1}
+
+    def bend(self, item, step=0.25):
+        s = np.arange(-5, item.length + 5, step)
+        return np.gradient(np.gradient(item.f(s), step), step)
+
+    def test_no_flat_spots_or_kinks(self):
+        for kind, shapes in PRESETS.items():
+            for name, p in shapes.items():
+                it = Item(name, 0, p)
+                c = self.bend(it)
+                with self.subTest(kind=kind, shape=name):
+                    self.assertAlmostEqual(float(it.f(it.length)), 0, 2)
+                    if name not in ("lip", "triple_lip"):
+                        self.assertLess(-c.min(), self.LIMIT[kind])
+                    if p["type"] == "jump":
+                        self.assertLess(np.abs(np.diff(c)).max(), 0.09)         # the bend never changes suddenly
+                        s = np.arange(0, it.length, 0.05)
+                        self.assertLess((it.f(s) > it.f(s).max() - 0.005).sum() * 0.05, 1.5)
+
+    def test_low_and_steep_jumps_still_close(self):
+        for h in (0.5, 1.5, 3, 12):
+            for up in (8, 20, 40):
+                it = Item("x", 0, dict(type="jump", height=h, up=up, top=14, down=15, ease_in=14, ease_out=16))
+                self.assertAlmostEqual(it.crest()[2], h, 1)
+                self.assertAlmostEqual(float(it.f(it.length)), 0, 2)
+
+    def test_rhythm_spaces_evenly(self):
+        its = expand([{"rhythm": ["single", "table", {"shape": "single", "height": 3}], "at": 4, "gap": 2}], "sx", PRESETS["sx"])
+        self.assertEqual([round(b.at - a.end, 6) for a, b in zip(its, its[1:])], [2, 2])
 
 
 @unittest.skipUnless(HAVE["sx"], "26BHFSXRd1Miami is not installed")
@@ -93,7 +129,7 @@ class Supercross(Base):
         self.assertIn("cannot be skimmed", self.problems(d))
 
     def test_overlap_and_overrun_are_caught(self):
-        d = load("sx"); d["lanes"][0]["features"][1]["at"] = 20; d["lanes"][1]["features"][2]["at"] = 100
+        d = load("sx"); d["lanes"][5]["features"][1]["at"] = 20; d["lanes"][0]["features"][0]["at"] = 60
         p = self.problems(d)
         self.assertIn("overlaps", p)
         self.assertIn("past the end", p)

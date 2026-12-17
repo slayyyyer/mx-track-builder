@@ -26,6 +26,8 @@ Slope = atan(pi x peak-to-gap / spacing). The valleys sit about half a foot off 
 
 From rider feedback on BakerSX: 3.2 ft whoops every 22.5 ft were "too far apart"; 3.2 ft every 19 ft (25 deg) could not be skimmed; the set was then cut to 2.3 ft every 19 ft (16 deg). On a step-on step-off table, a lip of 17 deg as built was "too much"; it was cut to 8 deg. A 3.7 ft single right before the finish jump was "too big or steep"; it became 2 ft at 13 deg. The rider has not yet said whether those last versions are right, so treat 16 deg, 8 deg and 2 ft as current best, not proven.
 
+Shape of a jump, fitted to 118 real ones: a 3.7 ft single is 23 deg up, a 12 ft curve over the top, 19.5 deg down, with 12 ft of curve into the face and 15 ft out of the landing, about 35 ft in all. A 5.6 ft table in a rhythm lane is the same shape: 24 deg, 14 ft curve, 19.5 deg, about 45 ft. Neither has a flat top. The rider called the first version (straight ramps and a flat plank) "really poorly... a weird flat spot on top" and "rough between the jumps". Tops bent 0.32 per ft where real ones bend 0.12 to 0.16. The curved versions are built and measured, not yet ridden.
+
 ## Outdoor
 
 3,635 jumps on 153 tracks with laps of 5,000 to 12,000 ft:
@@ -46,3 +48,5 @@ Lip to landing crest, 157 gaps on 154 tracks: 42 / 51 / 69 / 91 / 117 ft at the 
 Six tracks in detail: outside berms peak about 3 ft above the centre line at a typical spot and 5 to 7 ft at the biggest; lane markers stand about 19 ft from the line; tall grass starts about 40 ft out and trees mostly beyond 50.
 
 From rider feedback on BakerHills ("almost perfect"): doubles of 55, 60 and 65 ft and an 85 ft triple were on a track where "some doubles and triples are too close together". They became 72, 74, 76 and 105 ft, not yet ridden. Nothing else drew a complaint.
+
+The rider then said the outdoor jumps felt "placed in using photoshop". Against four real tracks ours were wedges with straight crests and 7 ft side slopes on dead-flat ground. Real jumps are 11 to 20 deg up and 10 to 15 deg down with a 13 to 20 ft curve on top, shoulders that taper over about 20 ft, crests that wander 1 to 4 ft across the lane, and ground that rolls about a third of a foot between jumps. The builder now does all of these; not yet ridden.

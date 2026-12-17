@@ -290,11 +290,22 @@ def ground_image(t, D, size=4096):
 
 # ------------------------------------------------------------------ surfaces
 def tilemap(t):
+    """Surface numbers. Plain base dirt heaps up as it is ridden, so short strips of it between a
+    corner and a jump go rough; blend straight from one surface to the next there instead."""
     n = 2 ** t.res
     c = (np.arange(n) + 0.5) * 2 * t.scale
     TX, TZ = np.meshgrid(c, c)
     P = t.pack["tiles"]
     T = np.full((n, n), P["base"], np.uint8)
+    blend = 6.0
+    if "berm" in P:
+        for tn in t.turns:
+            d = np.hypot(TX - tn.cx, TZ - tn.cz)
+            ang = np.degrees(np.arctan2(TZ - tn.cz, TX - tn.cx))
+            past = np.radians(np.abs((ang - tn.facing + 180) % 360 - 180) - tn.sweep / 2) * tn.r   # ft beyond the arc
+            ring = (d > max(0, tn.r - 16)) & (d < tn.r + 20)
+            T[ring & (past >= 0) & (past < blend) & (T == P["base"])] = P["berm_edge"]
+            T[ring & (past < 0)] = P["berm"]
     for leg in t.legs:
         surf = P["surfaces"].get(leg.surface)
         if not surf or not (leg.items or leg.surface == "sand"):
@@ -302,23 +313,20 @@ def tilemap(t):
         s, l = leg.coords(TX, TZ)
         main, ent, ex = surf
         if leg.surface == "sand":
-            s0, s1, trim = 12, leg.L - 14, 8
+            s0, s1 = 12, leg.L - 14
         else:
-            s0, s1, trim = leg.items[0].at - 2, max(i.end for i in leg.items) + 2, 3
+            s0, s1 = leg.items[0].at - 2, max(i.end for i in leg.items) + 2
+        a, b = s0 - blend, s1 + blend
+        if "berm" in P:                              # no room for a proper stretch of base: carry on to the berm
+            join = P.get("berm_jump", ent) if leg.surface == "dirt" else None
+            if s0 < 25:
+                a, s0, ent = -2, (blend - 2 if join else s0), join or ent
+            if leg.L - s1 < 25:
+                b, s1, ex = leg.L + 2, (leg.L + 2 - blend if join else s1), join or ex
         wide = np.abs(l) < t.half + 2.5
-        T[wide & (s >= s0 - trim) & (s < s0)] = ent
-        T[wide & (s > s1) & (s <= s1 + trim)] = ex
+        T[wide & (s >= a) & (s < s0)] = ent
+        T[wide & (s > s1) & (s <= b)] = ex
         T[wide & (s >= s0) & (s <= s1)] = main
-    if "berm" in P:
-        for tn in t.turns:
-            d = np.hypot(TX - tn.cx, TZ - tn.cz)
-            ang = np.degrees(np.arctan2(TZ - tn.cz, TX - tn.cx))
-            off = np.abs((ang - tn.facing + 180) % 360 - 180)
-            ring = (d > max(0, tn.r - 16)) & (d < tn.r + 20)
-            inside = ring & (off < tn.sweep / 2 - 8)
-            fringe = ring & (off >= tn.sweep / 2 - 8) & (off < tn.sweep / 2 - 2)
-            T[fringe & (T == P["base"])] = P["berm_edge"]
-            T[inside] = P["berm"]
     st = t.start
     q, lat = st.local(TX, TZ)
     T[(q < 1) & (q > -9) & (np.abs(lat) < st.gates * st.pitch / 2 + 2)] = P["gate_pad"]

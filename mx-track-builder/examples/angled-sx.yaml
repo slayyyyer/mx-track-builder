@@ -11,15 +11,12 @@ straights:                   # corner is [x, z] in feet; `at` is feet from the s
     corner: [588, 182]
     radius: 28
     features:
-      - {shape: table, at: 10}
-      - {shape: single, at: 59}
-      - {shape: table, at: 96}
-      - {shape: single, at: 144}
+      - {rhythm: [table, single, table, single], at: 8, gap: 4}
   - name: Top right
     corner: [440, 182]
     radius: 20
     features:
-      - {shape: single, at: 8, count: 2, every: 37}
+      - {rhythm: [single, single], at: 8, gap: 3}
   - {name: Pocket, corner: [440, 222], radius: 20}
   - name: Into the bowl
     corner: [539, 222]
@@ -31,20 +28,20 @@ straights:                   # corner is [x, z] in feet; `at` is feet from the s
     corner: [272, 182]
     radius: 60
     features:
-      - {shape: triple_lip, at: 30}
-      - {shape: triple_middle, at: 76}
-      - {shape: triple_landing, at: 117}
-      - {shape: single, at: 180}
+      - {shape: triple_lip, at: 26}
+      - {shape: triple_middle, at: 71.7}
+      - {shape: triple_landing, at: 113}
+      - {shape: single, at: 172}
   - name: Top left
     corner: [143, 182]
     radius: 28
     features:
-      - {shape: single, at: 6, count: 2, every: 37}
+      - {rhythm: [single, single], at: 6, gap: 2}
   - name: On-off
     corner: [143, 380]
     radius: 20
     features:
-      - {shape: onoff, at: 38}
+      - {shape: onoff, at: 36}
   - {name: Left hairpin, corner: [183, 380], radius: 20}
   - name: Sand
     corner: [183, 222]
@@ -64,21 +61,16 @@ straights:                   # corner is [x, z] in feet; `at` is feet from the s
     corner: [242, 256.3]
     radius: 20
     features:
-      - {shape: table, at: 6}
-      - {shape: single, at: 54, count: 2, every: 37}
-      - {shape: table, at: 127}
-      - {shape: single, at: 175, count: 2, every: 37}
+      - {rhythm: [table, single, single, table, single, single], at: 5, gap: 3}
   - {name: Left end, corner: [225.1, 292.6], radius: 20}
   - name: Finish
     corner: [588, 461.8]
     radius: 36
     berm: 6.5
     features:
-      - {shape: single, at: 6}
-      - {shape: table, at: 43}
-      - {shape: small, at: 92}
-      - {shape: triple_lip, at: 133}
-      - {shape: finish_landing, at: 203}
+      - {rhythm: [single, table, small], at: 5, gap: 2}
+      - {shape: triple_lip, at: 130.2}
+      - {shape: finish_landing, at: 197.7}
 
 finish: {straight: 16, at: 151.5}
 

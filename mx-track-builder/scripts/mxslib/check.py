@@ -12,6 +12,7 @@ from .terrain import sample
 # Measured on installed tracks (61 supercross whoop sets, 3,635 outdoor jumps); see references/sizes.md.
 WHOOP_FACE = {"sx": (13, 18, 25), "mx": (6, 17, 25)}        # easiest, skims, steepest seen
 TAKEOFF_MAX = {"sx": 42, "mx": 36}
+BLEND = {"sx": 10, "mx": 15}                                # how far a run-out may run into the next jump
 ROOM = {"sx": (8, 25), "mx": (30, 60)}                      # flat before a corner: minimum after a jump, after whoops
 
 
@@ -159,7 +160,8 @@ def ride(t, H, bad, note):
         for a, b in zip(its, its[1:]):
             if a.group and a.group == b.group and a.name == "whoop":
                 continue
-            if b.at < a.end - 0.5 and not (a.group and a.group == b.group):
+            room = 0.5 if "whoop" in (a.name, b.name) else BLEND[t.kind]
+            if b.at < a.end - room and not (a.group and a.group == b.group):
                 bad.append(f"{where}: {b.name} at {b.at:.0f} ft overlaps the {a.name} before it (ends {a.end:.0f} ft)")
         # measure what was actually built
         s = np.arange(0, leg.L, .25)

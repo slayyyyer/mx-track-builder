@@ -4,41 +4,64 @@ import math
 import numpy as np
 
 
-def jump(h, up, top, dn, t_up=8.0, t_dn=6.0):
-    """Curved base, straight face, flat top, straight landing, curved run-out."""
+class SpecError(ValueError):
+    pass
+
+
+def curve(pieces):
+    """Height along a run of (length, slope at its end) pieces. The slope starts at zero and blends
+    smoothly through every piece, so nothing has a kink in it."""
+    parts, s, y, g = [], 0.0, 0.0, 0.0
+    for L, e in pieces:
+        if L > 1e-9:
+            parts.append((s, L, y, g, e))
+            s, y = s + L, y + L * (g + e) / 2
+        g = e
+
+    def f(q):
+        q = np.asarray(q, float)
+        out = np.zeros_like(q)
+        for s0, L, y0, a, b in parts:
+            x = (q - s0) / L
+            out = np.where((x > 0) & (x <= 1), y0 + L * (a * x + (b - a) * (x ** 3 - x ** 4 / 2)), out)
+        return out
+    return f, s
+
+
+def turnover(a, b):
+    """Rise to the peak and fall after it, per foot of rounding, where slope a rolls over into slope -b."""
+    lo, hi = 0.0, 1.0
+    for _ in range(40):
+        m = (lo + hi) / 2
+        lo, hi = (m, hi) if 3 * m * m - 2 * m ** 3 < a / (a + b) else (lo, m)
+    up = a * lo - (a + b) * (lo ** 3 - lo ** 4 / 2)
+    return up, up - (a - b) / 2
+
+
+def jump(h, up, top, dn, t_up=8.0, t_dn=10.0):
+    """Curved base, face, a top that rolls over without a flat spot, landing, curved run-out."""
     a, b = math.tan(math.radians(up)), math.tan(math.radians(dn))
-    if h < t_up * a / 2 or h < t_dn * b / 2:      # too low for that much curve: shorten it
-        t_up, t_dn = min(t_up, 1.6 * h / a), min(t_dn, 1.6 * h / b)
-    face = t_up + (h - t_up * a / 2) / a
-    land = t_dn + (h - t_dn * b / 2) / b
-
-    def f(s):
-        s = np.asarray(s, float)
-        d = face + top + land - s
-        rise = np.where(s < t_up, a * s * s / (2 * t_up), a * (s - t_up / 2))
-        fall = np.where(d < t_dn, b * d * d / (2 * t_dn), b * (d - t_dn / 2))
-        out = np.minimum(np.minimum(rise, fall), h)
-        return np.where((s <= 0) | (d <= 0), 0, out)
-    return f, face + top + land
+    ru, rd = turnover(a, b)
+    k = min(1.0, h / (a * t_up / 2 + ru * top), h / (b * t_dn / 2 + rd * top))   # low jumps: shorten every curve
+    t_up, t_dn, top = t_up * k, t_dn * k, top * k
+    face = (h - a * t_up / 2 - ru * top) / a
+    land = (h - b * t_dn / 2 - rd * top) / b
+    return curve([(t_up, a), (face, a), (top, -b), (land, -b), (t_dn, 0)])
 
 
-def stepdeck(h, up, deck, lip_len, lip_deg, dn, t_up=8.0, t_dn=8.0):
-    """Face up to a flat deck whose last lip_len feet curve up to lip_deg, then a landing."""
+def stepdeck(h, up, deck, lip_len, lip_deg, dn, t_up=8.0, t_dn=10.0, knee=7.0, over=5.0):
+    """Face that rounds onto a deck, whose last lip_len feet curve up to lip_deg, then a landing."""
     a, b, c = (math.tan(math.radians(v)) for v in (up, dn, lip_deg))
-    face = t_up + (h - t_up * a / 2) / a
-    peak = h + c * lip_len / 2
-    land = t_dn + (peak - t_dn * b / 2) / b
-    edge = face + deck
-
-    def f(s):
-        s = np.asarray(s, float)
-        d = edge + land - s
-        rise = np.where(s < t_up, a * s * s / (2 * t_up), a * (s - t_up / 2))
-        q = np.clip(s - (edge - lip_len), 0, None)
-        top = np.minimum(rise, h) + c * q * q / (2 * lip_len)
-        fall = np.where(d < t_dn, b * d * d / (2 * t_dn), b * (d - t_dn / 2))
-        return np.where((s <= 0) | (d <= 0), 0, np.where(s <= edge, top, fall))
-    return f, edge + land
+    k = min(1.0, h / (a * (t_up + knee) / 2))
+    t_up, knee = t_up * k, knee * k
+    face = (h - a * (t_up + knee) / 2) / a
+    flat = deck - lip_len - knee / 2
+    if flat < 0:
+        raise SpecError(f"a {deck:g} ft deck is too short for a {lip_len:g} ft lip")
+    edge = h + c * lip_len / 2 + over * (c - b) / 2
+    t_dn = min(t_dn, 1.6 * edge / b)
+    land = (edge - b * t_dn / 2) / b
+    return curve([(t_up, a), (face, a), (knee, 0), (flat, 0), (lip_len, c), (over, -b), (land, -b), (t_dn, 0)])
 
 
 def bump(h, length, base=0.0):
@@ -52,48 +75,45 @@ def bump(h, length, base=0.0):
 # Field names used in track files -> builder arguments.
 JUMP = dict(height="h", up="up", top="top", down="dn", ease_in="t_up", ease_out="t_dn")
 DECK = dict(height="h", up="up", deck="deck", lip_length="lip_len", lip="lip_deg", down="dn",
-            ease_in="t_up", ease_out="t_dn")
+            ease_in="t_up", ease_out="t_dn", knee="knee", over="over")
 BUMP = dict(height="h", length="length", base="base")
 TYPES = {"jump": (jump, JUMP), "stepdeck": (stepdeck, DECK), "bump": (bump, BUMP)}
 
 
-def J(height, up, top, down, ease_in=8.0, ease_out=6.0):
+def J(height, up, top, down, ease_in=8.0, ease_out=10.0):
     return dict(type="jump", height=height, up=up, top=top, down=down, ease_in=ease_in, ease_out=ease_out)
 
 
-def D(height, up, deck, lip_length, lip, down, ease_in=8.0, ease_out=8.0):
+def D(height, up, deck, lip_length, lip, down, ease_in=8.0, ease_out=10.0, knee=7.0, over=5.0):
     return dict(type="stepdeck", height=height, up=up, deck=deck, lip_length=lip_length, lip=lip,
-                down=down, ease_in=ease_in, ease_out=ease_out)
+                down=down, ease_in=ease_in, ease_out=ease_out, knee=knee, over=over)
 
 
+# Fitted to real jumps (118 supercross, 26 outdoor); the supercross fits are within 0.03 ft at the median.
 PRESETS = {
     "sx": {
-        "single": J(3.7, 23, 2.5, 19),
-        "small": J(2.0, 13, 2.5, 12),
-        "table": J(5.8, 25, 6.0, 20),
-        "onoff": D(6.5, 25, 28.0, 9.0, 10, 24),
-        "triple_lip": J(8.3, 39, 2.0, 35, 14, 9),
-        "triple_middle": J(5.6, 28, 3.0, 25),
-        "triple_landing": J(7.5, 26, 6.0, 19, 9, 9),
-        "finish_landing": J(9.2, 30, 7.0, 20, 10, 10),
+        "single": J(3.7, 23, 12, 19.5, 12, 14),
+        "small": J(2.0, 13, 11, 12, 9, 11),
+        "table": J(5.6, 24, 14, 19.5, 12.5, 14),
+        "onoff": D(6.5, 25, 30.0, 12.0, 9, 24, 12, 14),
+        "triple_lip": J(8.3, 37, 6.5, 34, 20, 18),
+        "triple_middle": J(5.6, 28, 9, 25, 12, 13),
+        "triple_landing": J(7.5, 26, 14, 19, 13, 14),
+        "finish_landing": J(9.2, 29, 15, 20, 14, 15),
         "roller": dict(type="bump", height=1.2, length=28.0),
     },
     "mx": {
-        "single": J(4.5, 20, 4.0, 18, 10, 10),
-        "small": J(3.0, 15, 4.0, 14, 10, 10),
-        "lip": J(7.0, 26, 3.0, 28, 14, 10),
-        "landing": J(7.0, 26, 5.0, 17, 10, 14),
-        "middle": J(5.0, 22, 4.0, 20, 10, 10),
-        "table": J(7.0, 25, 38.0, 17, 14, 14),
-        "stepup": D(8.0, 25, 50.0, 8.0, 0, 12, 14, 14),
-        "roller": dict(type="bump", height=2.4, length=36.0),
+        "single": J(4.3, 16, 16, 14, 14, 14),
+        "small": J(2.6, 11, 16, 10, 12, 14),
+        "lip": J(6.5, 23, 10, 20, 20, 16),
+        "landing": J(6.5, 19, 16, 14, 14, 20),
+        "middle": J(4.5, 19, 14, 16, 14, 14),
+        "table": D(6.5, 21, 40.0, 14.0, 3, 15, 18, 18, 12, 12),
+        "stepup": D(7.5, 21, 52.0, 10.0, 0, 11, 18, 20, 14, 14),
+        "roller": dict(type="bump", height=2.2, length=36.0),
     },
 }
 WHOOPS = {"sx": dict(height=2.3, spacing=19.0, valley=0.55), "mx": dict(height=2.2, spacing=34.0, valley=0.3)}
-
-
-class SpecError(ValueError):
-    pass
 
 
 def make(params):
@@ -127,7 +147,7 @@ class Item:
 
 
 def expand(entries, kind, presets):
-    """Turn a straight's `features` list into Items. Composite entries: whoops, double, triple."""
+    """Turn a straight's `features` list into Items. Composite entries: whoops, rhythm, double, triple."""
     out = []
     for n, e in enumerate(entries or []):
         e = dict(e)
@@ -149,10 +169,23 @@ def expand(entries, kind, presets):
                 out.append(Item("whoop", at + i * sp, dict(type="bump", height=x, length=sp, base=base),
                                 group=f"whoops@{at:g}", valley=v))
             continue
+        if "rhythm" in e:
+            names, gap = e.pop("rhythm"), float(e.pop("gap", 3 if kind == "sx" else 10))
+            if e:
+                raise SpecError(f"{where}: rhythm takes a list of shapes, at and gap, not {sorted(e)}")
+            for n2 in names:
+                q = dict(n2) if isinstance(n2, dict) else {"shape": n2}
+                name = q.pop("shape", None)
+                if name not in presets:
+                    raise SpecError(f"{where}: unknown shape {name!r} in rhythm; known: {sorted(presets)}")
+                it = Item(name, at, dict(presets[name], **q))
+                out.append(it)
+                at = it.end + gap
+            continue
         shape = e.pop("shape", None)
         if shape in ("double", "triple") and kind == "mx":
             gap = float(e.pop("gap", 72 if shape == "double" else 105))
-            scale = float(e.pop("height", 7.0)) / 7.0
+            scale = float(e.pop("height", 6.5)) / 6.5
             if e:
                 raise SpecError(f"{where}: {shape} takes gap and height, not {sorted(e)}")
             parts = ["lip", "landing"] if shape == "double" else ["lip", "middle", "landing"]
@@ -169,7 +202,7 @@ def expand(entries, kind, presets):
                 items[1].at = at + lip + gap / 2 - (c[0] + c[1]) / 2
             for a, b in zip(items, items[1:]):
                 if b.at < a.at + a.length - 1e-6:
-                    raise SpecError(f"{where}: a {gap:g} ft {shape} is too short for {scale * 7:g} ft jumps")
+                    raise SpecError(f"{where}: a {gap:g} ft {shape} is too short for {scale * 6.5:g} ft jumps")
             out += items
             continue
         count, every = int(e.pop("count", 1)), float(e.pop("every", 0))
@@ -191,7 +224,7 @@ def profile(items, s):
     s = np.asarray(s, float)
     h = np.zeros_like(s)
     for it in items:
-        h = np.maximum(h, it.f(s - it.at))
+        h = h + it.f(s - it.at)                      # run-outs that overlap add up to one smooth valley
     groups = {}
     for it in items:
         if it.name == "whoop":

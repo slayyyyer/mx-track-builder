@@ -11,7 +11,7 @@ All distances are feet, all angles degrees. `x` runs left to right and `z` top t
 | `type` | `sx` or `mx` |
 | `seed` | Changes the random scatter and, outdoors, the natural hills |
 | `pack` | Asset profile in `packs/` (default `miami-sx` or `oakhill-mx`). A JSON of that name beside the track file wins |
-| `shapes` | Your own presets: `mytable: {type: jump, height: 6, up: 24, top: 12, down: 20}` |
+| `shapes` | Your own presets: `mytable: {type: jump, height: 6, up: 24, top: 14, down: 20}` |
 | `settings` | Rarely needed overrides: `half` (flat half-width of the lane), `edge`, `scale`, `gate_size` |
 
 The map is 715 ft square for sx and 2,048 ft square for mx. Keep the line at least 35 ft (sx) or 40 ft (mx) from its edge.
@@ -58,13 +58,16 @@ Each straight runs from the previous corner to its own `corner: [x, z]`, rounded
 |---|---|
 | `{shape: single, at: 4}` | A preset |
 | `{shape: single, at: 4, height: 2, up: 13}` | A preset with changes, here only |
+| `{rhythm: [single, single, table], at: 2, gap: 1}` | Jumps one after another, `gap` ft from the end of one to the start of the next (default 3 sx, 10 mx). An entry can carry changes: `{shape: single, height: 3}` |
 | `{shape: roller, at: 30, count: 6, every: 28}` | A row |
 | `{whoops: 12, at: 18, height: 2.3, spacing: 19}` | A set that builds up over two and tapers on the last |
-| `{shape: double, at: 75, gap: 72, height: 7}` | mx only; gap is lip to landing crest |
-| `{shape: triple, at: 70, gap: 105}` | mx only; gap is first lip to last landing crest |
-| `{type: jump, at: 20, height: 5, up: 24, top: 4, down: 19}` | Fully custom |
+| `{shape: double, at: 75, gap: 76, height: 6.5}` | mx only; gap is lip to landing crest |
+| `{shape: triple, at: 60, gap: 112}` | mx only; gap is first lip to last landing crest |
+| `{type: jump, at: 20, height: 5, up: 24, top: 13, down: 19}` | Fully custom |
 
-Types: `jump` (height, up, top, down, ease_in, ease_out), `stepdeck` (height, up, deck, lip_length, lip, down, ease_in, ease_out), `bump` (height, length, base).
+Types: `jump` (height, up, top, down, ease_in, ease_out), `stepdeck` (height, up, deck, lip_length, lip, down, ease_in, ease_out, knee, over), `bump` (height, length, base).
+
+`top` is the length of the curve where the face rolls over into the landing, not a flat spot: 12 to 14 ft reads as a normal round jump, 6 as a sharp lip. `ease_in` and `ease_out` are the curves at the base. `knee` and `over` round the front and back edges of a deck. Run-outs may overlap the next jump by up to 10 ft (sx) or 15 ft (mx); they blend into one valley. Keep 0 to 4 ft between jumps in a supercross rhythm, as odd flat pockets feel rough.
 
 Presets, sx: `single small table onoff triple_lip triple_middle triple_landing finish_landing roller`. Presets, mx: `single small lip middle landing table stepup roller`.
 

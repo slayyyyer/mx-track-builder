@@ -32,16 +32,25 @@ def berm(turn, X, Z, reach):
 
 def obstacles(t):
     H = np.zeros((t.n, t.n))
+    mx = t.kind == "mx"
+    if mx:                                           # outdoor jumps are pushed up by a dozer, not cut with a ruler
+        skew, sag, spread = (noise(t.seed + 60 + k, t.n, c) for k, c in enumerate((32, 40, 45)))
+        flat, foot = t.half + 1, t.half + 20
+    else:
+        flat, foot = t.half, t.edge
     reach = 1.0 if t.kind == "sx" else 1.15
     for leg in t.legs:
-        m = t.edge + 2
+        m = foot + 4
         w, X, Z = window(t, min(leg.a[0], leg.b[0]) - m, max(leg.a[0], leg.b[0]) + m,
                          min(leg.a[1], leg.b[1]) - m, max(leg.a[1], leg.b[1]) + m)
         s, l = leg.coords(X, Z)
-        near = (np.abs(l) < t.edge) & (s > -1) & (s < leg.L + 1)
-        side = 1 - smooth((np.abs(l[near]) - t.half) / (t.edge - t.half))
+        a, k = np.abs(l), 1.0
+        if mx:
+            s, a, k = s + 3.0 * skew[w], a + 2.5 * spread[w], 1 + 0.07 * sag[w]
+        near = (a < foot) & (s > -1) & (s < leg.L + 1)
+        side = 1 - smooth((a[near] - flat) / (foot - flat))
         h = H[w]
-        h[near] = np.maximum(h[near], profile(leg.items, s[near]) * side)
+        h[near] = np.maximum(h[near], (profile(leg.items, s) * k)[near] * side)
     for tn in t.turns:
         m = tn.r + 2 + 36 * reach + 2
         w, X, Z = window(t, tn.cx - m, tn.cx + m, tn.cz - m, tn.cz + m)
@@ -169,9 +178,10 @@ def build(t):
     G, D = outdoor_ground(t)
     H = blur(H, 1.6)
     rough = noise(t.seed + 50, t.n, 260) * 0.25 + noise(t.seed + 51, t.n, 700) * 0.1
+    roll = noise(t.seed + 55, t.n, 28) * 1.2 + noise(t.seed + 56, t.n, 60) * 0.5   # the lane is never dead flat
     xs = np.arange(t.n) * t.scale
     X, Z = np.meshgrid(xs, xs)
     q, lat = t.start.local(X, Z)
     mid, half = t.start.mid(np.clip(q, 0, t.start.length))
     away = np.hypot(np.maximum(np.abs(lat - mid) - half - 6, 0), np.maximum(np.maximum(-30 - q, q - t.start.length), 0))
-    return G + H + rough * smooth((D - t.edge) / 20) * smooth(away / 20), D
+    return G + H + (rough * smooth((D - t.edge) / 20) + roll) * smooth(away / 20), D

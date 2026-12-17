@@ -41,7 +41,7 @@ straights:                   # corner is [x, z] in feet; `at` is feet from the s
     corner: [143, 380]
     radius: 20
     features:
-      - {shape: onoff, at: 36}
+      - {shape: onoff, at: 40.3}
   - {name: Left hairpin, corner: [183, 380], radius: 20}
   - name: Sand
     corner: [183, 222]

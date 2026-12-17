@@ -27,7 +27,7 @@ EX = {k: os.path.join(ROOT, "examples", f) for k, f in (("sx", "baker-sx.yaml"),
 HAVE = {"sx": os.path.isdir(os.path.join(game_dir(), "26BHFSXRd1Miami")),
         "mx": os.path.isdir(os.path.join(game_dir(), "oakhill2025"))}
 # terrain of the BakerSX the rider tuned
-BAKER_TERRAIN = "de4357fc3253cf51fee076e44f02c86107ccea872a349039be8069611f452ec2"
+BAKER_TERRAIN = "6e2e8dfbced09e48cb3128542d070996737b5898f7d4d648e7daab6deb560cca"
 
 
 def load(kind):

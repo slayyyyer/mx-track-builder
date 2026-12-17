@@ -45,7 +45,9 @@ lanes:                       # from/to are [x, z] in feet; `at` is feet from the
     from: [557, 316]
     to: [284, 316]
     features:
-      - {rhythm: [single, onoff, single, table, single, single], at: 2, gap: 0}
+      - {shape: single, at: 2}
+      - {shape: onoff, at: 40.7}
+      - {rhythm: [single, table, single, single], at: 113.6, gap: 0}
   - name: Sand rollers
     from: [284, 356]
     to: [547, 356]

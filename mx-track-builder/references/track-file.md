@@ -26,6 +26,8 @@ Each lane has `from` and `to` points. Corners between them are worked out:
 
 `surface` is `dirt` (default), `whoops` or `sand`.
 
+`wear: {bumps: 1, ruts: 1}` (top level) adds braking bumps over the last 60 ft before each corner, acceleration chop over the first 45 ft after it, and three ruts (inside, middle and berm lines) through it. 1 is normal (bumps up to about 0.3 ft, ruts about 0.45 ft deep), 0 is none, up to 3; jumps and whoops stay smooth.
+
 `own_assets: true` (top level) copies every file the track borrows from the source track into its own folder as `own-<path>` (about 35 MB for the Miami stadium) and points the references there, so riders no longer need the source track installed. The source's author still has to agree before you share it.
 
 `run_into_corner: 12` lets a straight's last feature carry on 12 ft past its end, into the next corner (it is drawn on the straight's line, under the berm). Use it for a jump that lands in the turn; without it, a feature past the end is a problem.

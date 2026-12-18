@@ -134,6 +134,19 @@ class Supercross(Base):
         self.assertIn("overlaps", p)
         self.assertIn("past the end", p)
 
+    def test_wear_roughs_up_corners_and_spares_jumps(self):
+        from mxslib import terrain
+        d = load("sx"); d["wear"] = {"bumps": 1, "ruts": 1}
+        self.assertEqual(self.problems(d), "")
+        tr = Track(self.spec(d))
+        W, J = terrain.wear(tr), terrain.obstacles(tr, berms=False)
+        self.assertGreater(W.max(), 0.15)
+        self.assertLess(W.min(), -0.3)
+        self.assertLess(np.abs(W[J > 0.5]).max(), 0.01)
+        d["wear"] = {"bumps": 5}
+        with self.assertRaises(SpecError):
+            Track(self.spec(d))
+
     def test_gate_skin_repaints_the_starting_gates(self):
         os.makedirs(os.path.join(self.dir, "art"))
         Image.new("RGBA", (64, 64), (255, 0, 160, 255)).save(os.path.join(self.dir, "art", "g.png"))

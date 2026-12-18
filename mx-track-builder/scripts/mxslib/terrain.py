@@ -30,7 +30,7 @@ def berm(turn, X, Z, reach):
     return turn.berm * w * np.interp(d - (turn.r + 2), BERM_R * reach, BERM_H, left=0, right=0)
 
 
-def obstacles(t):
+def obstacles(t, berms=True):
     H = np.zeros((t.n, t.n))
     mx = t.kind == "mx"
     if mx:                                           # outdoor jumps are pushed up by a dozer, not cut with a ruler
@@ -51,7 +51,7 @@ def obstacles(t):
         side = 1 - smooth((a[near] - flat) / (foot - flat))
         h = H[w]
         h[near] = np.maximum(h[near], (profile(leg.items, s) * k)[near] * side)
-    for tn in t.turns:
+    for tn in t.turns if berms else ():
         m = tn.r + 2 + 36 * reach + 2
         w, X, Z = window(t, tn.cx - m, tn.cx + m, tn.cz - m, tn.cz + m)
         H[w] = np.maximum(H[w], berm(tn, X, Z, reach))
@@ -170,11 +170,64 @@ def outdoor_ground(t):
     return G * (1 - soft) + blur(G, 4 / t.scale) * soft, D
 
 
+def wear(t):
+    """Braking bumps before corners, acceleration chop after them and ruts through them, all along the
+    racing line and kept off jumps and whoops. Strengths come from the track file's `wear` (1 is normal)."""
+    bumps, ruts = float(t.wear.get("bumps", 1)), float(t.wear.get("ruts", 1))
+    step = 1.0
+    p = t.path(step)
+    n = len(p)
+    T = (np.roll(p, -1, 0) - np.roll(p, 1, 0)) / 2
+    T /= np.hypot(*T.T)[:, None]
+    k = np.hanning(15)
+    k /= k.sum()
+    K = np.c_[*(np.convolve(np.pad(c, 7, "wrap"), k, "valid") for c in ((np.roll(T, -1, 0) - np.roll(T, 1, 0)) / 2).T)]
+    curve = np.hypot(*K.T)
+    corner = curve > 1 / 300
+    idx = np.flatnonzero(corner)
+    if not len(idx):
+        return np.zeros((t.n, t.n))
+    i = np.arange(n)
+    before = (idx[np.searchsorted(idx, i) % len(idx)] - i) % n * step     # to the next corner
+    after = (i - idx[np.searchsorted(idx, i, "right") - 1]) % n * step   # since the last one
+    near = np.convolve(np.pad(corner.astype(float), 15, "wrap"), np.ones(31) / 31, "valid") > 0
+    rng = np.random.default_rng(t.seed + 90)
+    wob = lambda f, a: a * np.interp(i * f, np.arange(int(n * f) + 3), rng.uniform(-1, 1, int(n * f) + 3))
+    starts = np.flatnonzero(corner & ~np.roll(corner, 1))
+    ends = np.flatnonzero(corner & ~np.roll(corner, -1))
+    into = (i - starts[np.searchsorted(starts, i, "right") - 1]) % n * step
+    left = (ends[np.searchsorted(ends, i) % len(ends)] - i) % n * step
+    brake = bumps * 0.30 * np.where(corner, np.clip(1 - into / 10, 0, 1), np.where(before < 60, smooth((60 - before) / 45), 0))
+    chop = bumps * 0.15 * np.where(corner, np.clip(1 - left / 8, 0, 1), np.where(after < 45, 1 - after / 45, 0))
+    rut = ruts * 0.45 * np.where(near, np.clip(np.convolve(np.pad(corner.astype(float), 12, "wrap"), np.ones(25) / 25, "valid") * 1.6, 0, 1), 0)
+    jitter = wob(1 / 40, 1.5)                        # bumps are never perfectly evenly spaced
+    lines = [(0.5, 1.0, wob(1 / 23, 1.2)), (0.1, 0.8, wob(1 / 29, 1.4)), (-0.45, 0.7, wob(1 / 31, 1.0))]
+    D, S = distance_field(t, p[::2], t.half + 4)
+    W = np.zeros((t.n, t.n))
+    on = D < t.half + 3
+    j = np.clip(np.round(S[on] * 2).astype(int), 0, n - 1)
+    X, Z = np.nonzero(on)[1] * t.scale, np.nonzero(on)[0] * t.scale
+    dx, dz = X - p[j, 0], Z - p[j, 1]
+    lat = dx * -T[j, 1] + dz * T[j, 0]
+    s = j * step + dx * T[j, 0] + dz * T[j, 1]
+    across = 0.55 + 0.45 * np.cos(np.clip(lat / t.half, -1, 1) * np.pi / 2) ** 2
+    w = (brake[j] * np.cos(2 * np.pi * (s + jitter[j] + 0.6 * np.sin(lat / 5)) / 6.0)
+         + chop[j] * np.cos(2 * np.pi * (s + 0.4 * jitter[j] + 0.5 * np.sin(lat / 3)) / 4.0)) * across
+    inward = np.where(curve[j] > 1e-6, (dx * K[j, 0] + dz * K[j, 1]) / np.maximum(curve[j], 1e-6), 0)
+    for u, weight, drift in lines:                   # inside, middle and berm lines, wandering a little
+        d = inward - (u * t.half + drift[j])
+        w += rut[j] * weight * (-np.exp(-(d / 0.55) ** 2) + 0.3 * np.exp(-((np.abs(d) - 1.0) / 0.4) ** 2))
+    W[on] = w * smooth((t.half + 3 - D[on]) / 4)
+    J = obstacles(t, berms=False)                    # leave jump faces and whoops smooth
+    return W * (1 - smooth(J / 0.4))
+
+
 def build(t):
     """Returns heights in feet and, outdoors, each pixel's distance to the racing line."""
     H = obstacles(t)
+    W = wear(t) if t.wear else 0
     if t.kind == "sx":
-        return blur(H), None
+        return blur(H) + W, None
     G, D = outdoor_ground(t)
     H = blur(H, 1.6)
     rough = noise(t.seed + 50, t.n, 260) * 0.25 + noise(t.seed + 51, t.n, 700) * 0.1
@@ -184,4 +237,4 @@ def build(t):
     q, lat = t.start.local(X, Z)
     mid, half = t.start.mid(np.clip(q, 0, t.start.length))
     away = np.hypot(np.maximum(np.abs(lat - mid) - half - 6, 0), np.maximum(np.maximum(-30 - q, q - t.start.length), 0))
-    return G + H + (rough * smooth((D - t.edge) / 20) + roll) * smooth(away / 20), D
+    return G + H + W + (rough * smooth((D - t.edge) / 20) + roll) * smooth(away / 20), D

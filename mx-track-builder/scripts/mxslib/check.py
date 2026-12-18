@@ -128,6 +128,9 @@ def props(t, out, bad):
 
 def joins(t, H, bad):
     """Steps where straights meet corners, and where the start runs into the lap."""
+    if t.wear:                                       # bumps and ruts bend the ground on purpose; judge it without them
+        from .terrain import wear
+        H = H - wear(t)
     for k, leg in enumerate(t.legs):
         for s0, end in ((0, "start"), (leg.L, "end")):
             if any(i.at - 7 < s0 < i.end + 7 for i in leg.items):

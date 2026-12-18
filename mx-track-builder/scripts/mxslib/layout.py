@@ -152,6 +152,10 @@ class Track:
         self.presets = dict(PRESETS[self.kind], **(d.get("shapes") or {}))
         self.dress = d.get("dress") or {}
         self.ground = d.get("ground") or {}
+        self.wear = d.get("wear") or {}
+        bad = set(self.wear) - {"bumps", "ruts"}
+        if bad or not all(isinstance(v, (int, float)) and 0 <= v <= 3 for v in self.wear.values()):
+            raise SpecError("wear takes bumps and ruts, each a strength from 0 (none) to 3 (heavy); 1 is normal")
         self.link = [tuple(map(float, p)) for p in d.get("link") or []]
         self.link_checkpoints = d.get("link_checkpoints")
         self.raw_to_leg = {}

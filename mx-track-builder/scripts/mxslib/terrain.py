@@ -174,7 +174,7 @@ def wear(t):
     """Braking bumps before corners, acceleration chop after them and ruts through them, laid along the
     racing line and kept off jumps and whoops. Bumps follow wear measured on hand-made tracks: about 7 ft
     long and 0.3 to 0.7 ft tall at uneven spacing. Ruts are 2 or 3 per corner, U-shaped, about 5 ft wide and
-    0.5 to 1.3 ft deep, opening as a wide shallow funnel so a wheel drops in. Strengths come from the track file's `wear` (1 is normal)."""
+    0.35 to 0.9 ft deep (a rider smoothed deeper ones back to this), opening as a wide shallow funnel. Strengths come from the track file's `wear` (1 is normal)."""
     from scipy import ndimage
     bumps, ruts = float(t.wear.get("bumps", 1)), float(t.wear.get("ruts", 1))
     rng = np.random.default_rng(t.seed + 90)
@@ -256,7 +256,7 @@ def wear(t):
             inside = (rel > s0) & (rel < s1)
             fade = smooth((rel - s0) / 20) * smooth((s1 - rel) / 18)
             drift = walk(45, 0.9)[j] + walk(13, 0.15)[j]
-            depth = ruts * 0.85 * np.clip(1 + walk(18, 0.22)[j], 0.6, 1.5) * rng.uniform(0.85, 1.15)
+            depth = ruts * 0.6 * np.clip(1 + walk(18, 0.22)[j], 0.6, 1.5) * rng.uniform(0.85, 1.15)
             # a wide shallow funnel where it starts, narrowing to a U about 5 ft across
             width = rng.uniform(4.6, 5.6) * np.clip(1 + walk(22, 0.08)[j], 0.85, 1.15) * (1 + 0.7 * (1 - fade))
             d = np.abs(lat * inward - (u[m] + drift)) / (width / 2)

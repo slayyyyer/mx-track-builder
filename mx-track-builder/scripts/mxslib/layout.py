@@ -130,6 +130,7 @@ class Track:
         if not re.fullmatch(r"[A-Za-z0-9_.-]{2,40}", self.name) or ".." in self.name:
             raise SpecError("name must be 2-40 letters, numbers, _ - or . (it becomes the folder name)")
         self.title = str(d.get("title", self.name))
+        self.own_assets = bool(d.get("own_assets", False))
         self.kind = d.get("type")
         if self.kind not in DEFAULTS:
             raise SpecError("type must be sx (supercross) or mx (outdoor)")

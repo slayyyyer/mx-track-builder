@@ -3,6 +3,7 @@ import json
 import math
 import os
 import re
+import shutil
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -162,6 +163,42 @@ def preview(t, H, path):
     im.save(path)
 
 
+def own_assets(t, out):
+    """Copy every file the track borrows from the source track into its own folder, flat, as own-<path>,
+    and point the references there, so the track no longer needs the source installed."""
+    src, idx = t.pack["track"], {}
+    for root, _, fs in os.walk(t.src):
+        for f in fs:
+            p = os.path.relpath(os.path.join(root, f), t.src).replace(os.sep, "/")
+            idx[p.lower()] = p
+    used = {}
+
+    def mine(m):
+        p = idx.get(m[1].lower())                    # the game ignores capitals; the copies keep the source's
+        if p is None:
+            raise SpecError(f"{src} has no {m[1]}")
+        used["own-" + p.replace("/", "-")] = p
+        return f"@{t.name}/own-{p.replace('/', '-')}"
+    pat = re.compile("@" + re.escape(src) + r"/([^\s\"\]]+)", re.I)
+    for f in os.listdir(out):
+        p = os.path.join(out, f)
+        if not os.path.isfile(p) or f.startswith(("art-", "own-")) or f.endswith((".png", ".ppm", ".jm", ".shp", ".json")) \
+                or f in ("tilemap", "terrain.hf"):
+            continue
+        with open(p, encoding="latin-1") as h:
+            text = h.read()
+        new = pat.sub(mine, text)
+        if new != text:
+            with open(p, "w", encoding="latin-1", newline="\n") as h:
+                h.write(new)
+    for f in os.listdir(out):                         # copies a rebuild no longer uses
+        if f.startswith("own-") and f not in used:
+            os.remove(os.path.join(out, f))
+    for f, p in used.items():
+        shutil.copyfile(os.path.join(t.src, p), os.path.join(out, f))
+    return used
+
+
 def build(spec, outdir):
     t = Track(spec)
     if not os.path.isdir(t.src):
@@ -209,6 +246,8 @@ def build(spec, outdir):
             b.write(a.read())
     if t.art.lighting:
         write("lighting", t.art.lighting)
+    if t.own_assets:
+        own_assets(t, out)
     pic = os.path.join(outdir, t.name + "_layout.png")
     preview(t, H, pic)
     return t, out, dict(lap=t.lap(), gates=len(normal), statues=len(st), decals=len(dc),

@@ -58,8 +58,8 @@ def install(built, adopt=False, overwrite_edits=False):
     os.makedirs(dest, exist_ok=True)
     for f in files(built):                           # copies over; leaves lap recordings alone
         shutil.copyfile(os.path.join(built, f), os.path.join(dest, f))
-    for f in os.listdir(dest):                       # artwork from an earlier build that the track no longer has
-        if f.startswith("art-") and not os.path.exists(os.path.join(built, f)):
+    for f in os.listdir(dest):                       # artwork or copied files from an earlier build that it no longer has
+        if f.startswith(("art-", "own-")) and not os.path.exists(os.path.join(built, f)):
             os.remove(os.path.join(dest, f))
     with open(os.path.join(dest, RECORD), "w") as h:
         json.dump({f: digest(os.path.join(dest, f)) for f in files(built)}, h)

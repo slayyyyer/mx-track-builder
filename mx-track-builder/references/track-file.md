@@ -26,6 +26,8 @@ Each lane has `from` and `to` points. Corners between them are worked out:
 
 `surface` is `dirt` (default), `whoops` or `sand`.
 
+`own_assets: true` (top level) copies every file the track borrows from the source track into its own folder as `own-<path>` (about 35 MB for the Miami stadium) and points the references there, so riders no longer need the source track installed. The source's author still has to agree before you share it.
+
 `run_into_corner: 12` lets a straight's last feature carry on 12 ft past its end, into the next corner (it is drawn on the straight's line, under the berm). Use it for a jump that lands in the turn; without it, a feature past the end is a problem.
 
 `link` is a list of points for a flat run from the last lane to the corner into lane 1. Start it at the last lane's `to`, curve gently, and finish running square to lane 1 and off to its side, level with lane 1's `from` or a little before it; the corner is fitted for you. `link_checkpoints` are `[x, z, dx, dz, half_width]`.

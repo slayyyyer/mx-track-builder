@@ -134,6 +134,16 @@ class Supercross(Base):
         self.assertIn("overlaps", p)
         self.assertIn("past the end", p)
 
+    def test_own_assets_leaves_no_borrowed_references(self):
+        d = load("sx"); d["own_assets"] = True
+        self.assertEqual(self.problems(d), "")
+        out = os.path.join(self.dir, d["name"])
+        src = json.load(open(os.path.join(ROOT, "packs", "miami-sx.json")))["track"]
+        for f in ("statues", "decals", "billboards", "timing_gates", "tileinfo"):
+            with open(os.path.join(out, f), encoding="latin-1") as h:
+                self.assertNotIn("@" + src.lower() + "/", h.read().lower(), f)
+        self.assertTrue(any(f.startswith("own-") for f in os.listdir(out)))
+
     def test_run_into_corner_carries_a_jump_past_the_end(self):
         d = load("sx"); d["lanes"][0]["features"] = [{"shape": "single", "at": 0}]
         L = Track(self.spec(d)).legs[0].L

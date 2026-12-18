@@ -112,12 +112,15 @@ def sx_statues(t):
     # stadium shell, plus the pack's own props wherever they stand clear of the new lanes
     path = t.path()
     box = t.dress.get("keep_props_outside", [*(path.min(0) - 25), *(path.max(0) + 25)])
+    drop = [re.compile("/" + re.escape(str(n)) + r"\.jm\b", re.I) for n in t.dress.get("drop_props", [])]
     for l in read(t, "statues").splitlines():
         m = re.match(r"\[([-\d.]+) [-\d.]+ ([-\d.]+)\]", l)
         if not m:
             continue
         x, z = float(m[1]), float(m[2])
         clear = x < box[0] or x > box[2] or z < box[1] or z > box[3]
+        if any(d.search(l) for d in drop):           # props the track file leaves out, by model name
+            continue
         if re.search(P["shell"], l) or (x > P["props_min_x"] and clear and re.search(P["props"], l)):
             S.out.append(l.strip())
     return S.out

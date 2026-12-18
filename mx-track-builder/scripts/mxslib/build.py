@@ -62,7 +62,8 @@ def checkpoints(t):
 def timing(t, cps, first, normal):
     st, P = t.start, t.pack
     rot = math.atan2(-st.ux, -st.uz)
-    g = f"@{P['track']}/{P['gate']['model']} @{P['track']}/{P['gate']['texture']} @startgate.shp"
+    tex = t.art.ref(t.art.skins["gate"][0]) if "gate" in t.art.skins else f"@{P['track']}/{P['gate']['texture']}"
+    g = f"@{P['track']}/{P['gate']['model']} {tex} @startgate.shp"
     out = ["startinggate:"]
     for i in range(st.gates):
         x, z = st.world(0, st.gate_lat(i))

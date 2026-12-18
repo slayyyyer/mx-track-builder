@@ -98,7 +98,7 @@ art:
     - {image: send.png, straight: 2, at: 86, size: 24, side: 0} # on the track, upright to the rider
 ```
 
-`skins` takes any prop name under `statues` in the pack. Start from the borrowed texture so the picture lands in the right place: an outdoor banner has two cloth strips, one per side. Paint pictures are square with see-through backgrounds. Every side must be 32, 64 ... 4096 px. Trees and grass keep clear of `xz` paint, and `check` notes any that laps onto the riding line. Takeoff paint reads best about 11 ft before the crest. Draw original artwork; leave out real company logos.
+`skins` takes any prop name under `statues` in the pack, and `gate` for the starting gates (a picture only, laid out like the pack's gate texture). Start from the borrowed texture so the picture lands in the right place: an outdoor banner has two cloth strips, one per side. Paint pictures are square with see-through backgrounds. Every side must be 32, 64 ... 4096 px. Trees and grass keep clear of `xz` paint, and `check` notes any that laps onto the riding line. Takeoff paint reads best about 11 ft before the crest. Draw original artwork; leave out real company logos.
 
 To change the whole world rather than just the signs:
 
@@ -127,6 +127,6 @@ art:
 
 ## Dress
 
-sx: `nets` (corner numbers with a catch net), `keep_props_outside: [x0, z0, x1, z1]` (where the stadium's own props may stay).
+sx: `nets` (corner numbers with a catch net), `keep_props_outside: [x0, z0, x1, z1]` (where the stadium's own props may stay), `drop_props: [FSX, stage]` (the stadium's own props to leave out, by model file name).
 
 mx: `trees`, `trees2`, `bushes`, `grass` (counts), `paddock: [x, z]` (top-left corner of a 200 x 180 ft parking area), `paddock_columns`.

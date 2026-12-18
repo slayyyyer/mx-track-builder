@@ -134,6 +134,22 @@ class Supercross(Base):
         self.assertIn("overlaps", p)
         self.assertIn("past the end", p)
 
+    def test_gate_skin_repaints_the_starting_gates(self):
+        os.makedirs(os.path.join(self.dir, "art"))
+        Image.new("RGBA", (64, 64), (255, 0, 160, 255)).save(os.path.join(self.dir, "art", "g.png"))
+        d = load("sx"); d["art"] = {"folder": "art", "skins": {"gate": "g.png"}}
+        self.assertEqual(self.problems(d), "")
+        with open(os.path.join(self.dir, d["name"], "timing_gates"), encoding="latin-1") as h:
+            gates = [l for l in h if "startgate.shp" in l]
+        self.assertTrue(gates)
+        self.assertTrue(all(f"@{d['name']}/art-g.png" in l for l in gates))
+
+    def test_drop_props_leaves_a_stadium_prop_out(self):
+        d = load("sx"); d["dress"] = dict(d.get("dress") or {}, drop_props=["FSX"])
+        self.problems(d)
+        with open(os.path.join(self.dir, d["name"], "statues"), encoding="latin-1") as h:
+            self.assertNotRegex(h.read(), r"(?i)/FSX\.jm")
+
     def test_own_assets_leaves_no_borrowed_references(self):
         d = load("sx"); d["own_assets"] = True
         self.assertEqual(self.problems(d), "")

@@ -29,8 +29,11 @@ class Art:
             raise SpecError(f"art takes {', '.join(sorted(KEYS))}, not {sorted(extra)}" if extra else "art needs a folder")
         self.folder = os.path.join(os.path.dirname(t.file), d["folder"])
         for role, v in (d.get("skins") or {}).items():
-            if role not in t.pack["statues"]:
-                raise SpecError(f"art skins: no prop called {role!r}; known: {sorted(t.pack['statues'])}")
+            gate = role == "gate" and "gate" in t.pack     # the starting gates, a new picture only
+            if role not in t.pack["statues"] and not gate:
+                raise SpecError(f"art skins: no prop called {role!r}; known: {sorted(t.pack['statues']) + ['gate']}")
+            if gate and isinstance(v, dict):
+                raise SpecError("art skin gate takes a picture, not a model")
             if isinstance(v, dict):                  # a new model as well as a new picture
                 v = dict(v)
                 self.models[role] = self.model(v.pop("model", None), f"art skin {role}")

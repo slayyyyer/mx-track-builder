@@ -171,53 +171,101 @@ def outdoor_ground(t):
 
 
 def wear(t):
-    """Braking bumps before corners, acceleration chop after them and ruts through them, all along the
-    racing line and kept off jumps and whoops. Strengths come from the track file's `wear` (1 is normal)."""
+    """Braking bumps before corners, acceleration chop after them and ruts through them, laid along the
+    racing line and kept off jumps and whoops. Bumps follow wear measured on hand-made tracks: about 7 ft
+    long and 0.3 to 0.7 ft tall at uneven spacing. Ruts are 2 or 3 per corner, U-shaped, about 5 ft wide and
+    0.5 to 1.3 ft deep, opening as a wide shallow funnel so a wheel drops in. Strengths come from the track file's `wear` (1 is normal)."""
+    from scipy import ndimage
     bumps, ruts = float(t.wear.get("bumps", 1)), float(t.wear.get("ruts", 1))
-    step = 1.0
-    p = t.path(step)
+    rng = np.random.default_rng(t.seed + 90)
+    p = t.path(1.0)
     n = len(p)
     T = (np.roll(p, -1, 0) - np.roll(p, 1, 0)) / 2
     T /= np.hypot(*T.T)[:, None]
+    N = np.c_[-T[:, 1], T[:, 0]]
     k = np.hanning(15)
     k /= k.sum()
     K = np.c_[*(np.convolve(np.pad(c, 7, "wrap"), k, "valid") for c in ((np.roll(T, -1, 0) - np.roll(T, 1, 0)) / 2).T)]
-    curve = np.hypot(*K.T)
-    corner = curve > 1 / 300
-    idx = np.flatnonzero(corner)
-    if not len(idx):
+    corner = np.hypot(*K.T) > 1 / 300
+    if not corner.any():
         return np.zeros((t.n, t.n))
     i = np.arange(n)
-    before = (idx[np.searchsorted(idx, i) % len(idx)] - i) % n * step     # to the next corner
-    after = (i - idx[np.searchsorted(idx, i, "right") - 1]) % n * step   # since the last one
-    near = np.convolve(np.pad(corner.astype(float), 15, "wrap"), np.ones(31) / 31, "valid") > 0
-    rng = np.random.default_rng(t.seed + 90)
-    wob = lambda f, a: a * np.interp(i * f, np.arange(int(n * f) + 3), rng.uniform(-1, 1, int(n * f) + 3))
     starts = np.flatnonzero(corner & ~np.roll(corner, 1))
     ends = np.flatnonzero(corner & ~np.roll(corner, -1))
-    into = (i - starts[np.searchsorted(starts, i, "right") - 1]) % n * step
-    left = (ends[np.searchsorted(ends, i) % len(ends)] - i) % n * step
-    brake = bumps * 0.30 * np.where(corner, np.clip(1 - into / 10, 0, 1), np.where(before < 60, smooth((60 - before) / 45), 0))
-    chop = bumps * 0.15 * np.where(corner, np.clip(1 - left / 8, 0, 1), np.where(after < 45, 1 - after / 45, 0))
-    rut = ruts * 0.45 * np.where(near, np.clip(np.convolve(np.pad(corner.astype(float), 12, "wrap"), np.ones(25) / 25, "valid") * 1.6, 0, 1), 0)
-    jitter = wob(1 / 40, 1.5)                        # bumps are never perfectly evenly spaced
-    lines = [(0.5, 1.0, wob(1 / 23, 1.2)), (0.1, 0.8, wob(1 / 29, 1.4)), (-0.45, 0.7, wob(1 / 31, 1.0))]
-    D, S = distance_field(t, p[::2], t.half + 4)
+    if not len(starts):                              # one corner all the way round
+        starts, ends = np.array([0]), np.array([n - 1])
+    nxt = starts[np.searchsorted(starts, i) % len(starts)]
+    before = (nxt - i) % n                           # to the next corner, ft
+    prev_end = ends[np.searchsorted(ends, i, "right") - 1]
+    after = (i - prev_end) % n                       # since the last one
+    walk = lambda scale, size: np.interp(i / scale, np.arange(n // scale + 3), rng.normal(0, size, int(n // scale) + 3))
     W = np.zeros((t.n, t.n))
-    on = D < t.half + 3
+    half = t.half
+
+    def blob(x, z, ax, az, h, la, lc):
+        """A rounded bump: la ft along (ax, az), lc ft across."""
+        r = 3 * max(la, lc)
+        w, X, Z = window(t, x - r, x + r, z - r, z + r)
+        a = (X - x) * ax + (Z - z) * az
+        c = -(X - x) * az + (Z - z) * ax
+        W[w] += h * np.exp(-0.5 * ((a / la) ** 2 + (c / lc) ** 2))
+
+    # bumps, one by one at uneven spacing: braking bumps over the last 70 ft into a corner and its first
+    # 15 ft, chop over the first 45 ft out of it
+    zones = [(np.flatnonzero((~corner & (before < 70)) | (corner & ((i - nxt) % n < 15))), 0.45, 2.0, (2.0, 4.5), 9.0, lambda j: np.clip(1.15 - before[j] / 80, 0.35, 1)),
+             (np.flatnonzero((~corner & (after < 45)) | (corner & ((ends[np.searchsorted(ends, i) % len(ends)] - i) % n < 8))), 0.25, 1.3, (1.4, 3.0), 6.0,
+              lambda j: np.clip(1 - after[j] / 55, 0.3, 1))]
+    for idx, height, along, across, gap, ramp in zones:
+        if not len(idx) or bumps == 0:
+            continue
+        count = int(len(idx) * 2 * half * 0.8 / (gap * 7.0))
+        js = rng.choice(idx, count)
+        lats = rng.uniform(-0.8, 0.8, count) * half
+        placed = []
+        for j, l in zip(js, lats):
+            if any(min((j - q) % n, (q - j) % n) < gap * 0.45 and abs(l - m) < 3.5 for q, m in placed[-60:]):
+                continue
+            placed.append((j, l))
+            ang = rng.normal(0, 0.25)                # not quite square to the line
+            ax, az = T[j, 0] * np.cos(ang) - N[j, 0] * np.sin(ang), T[j, 1] * np.cos(ang) - N[j, 1] * np.sin(ang)
+            h = bumps * height * rng.lognormal(0, 0.35) * ramp(j)
+            blob(p[j, 0] + l * N[j, 0], p[j, 1] + l * N[j, 1], ax, az, h,
+                 along * rng.uniform(0.8, 1.25), rng.uniform(*across))
+    W -= ndimage.gaussian_filter(W, 5 / t.scale)     # the dirt between them is dug out, not piled up
+
+    # ruts: each corner gets its own 2 to 4 lines, wandering and changing depth, running on past both ends
+    D, S = distance_field(t, p[::2], half + 4)
+    on = D < half + 3
     j = np.clip(np.round(S[on] * 2).astype(int), 0, n - 1)
     X, Z = np.nonzero(on)[1] * t.scale, np.nonzero(on)[0] * t.scale
     dx, dz = X - p[j, 0], Z - p[j, 1]
-    lat = dx * -T[j, 1] + dz * T[j, 0]
-    s = j * step + dx * T[j, 0] + dz * T[j, 1]
-    across = 0.55 + 0.45 * np.cos(np.clip(lat / t.half, -1, 1) * np.pi / 2) ** 2
-    w = (brake[j] * np.cos(2 * np.pi * (s + jitter[j] + 0.6 * np.sin(lat / 5)) / 6.0)
-         + chop[j] * np.cos(2 * np.pi * (s + 0.4 * jitter[j] + 0.5 * np.sin(lat / 3)) / 4.0)) * across
-    inward = np.where(curve[j] > 1e-6, (dx * K[j, 0] + dz * K[j, 1]) / np.maximum(curve[j], 1e-6), 0)
-    for u, weight, drift in lines:                   # inside, middle and berm lines, wandering a little
-        d = inward - (u * t.half + drift[j])
-        w += rut[j] * weight * (-np.exp(-(d / 0.55) ** 2) + 0.3 * np.exp(-((np.abs(d) - 1.0) / 0.4) ** 2))
-    W[on] = w * smooth((t.half + 3 - D[on]) / 4)
+    lat = dx * N[j, 0] + dz * N[j, 1]
+    R = np.zeros(len(j))
+    for a in starts:
+        b = ends[np.searchsorted(ends, a) % len(ends)]   # this corner's own end
+        span = (b - a) % n
+        mid = (a + span // 2) % n
+        inward = 1.0 if K[mid] @ N[mid] > 0 else -1.0
+        lines = rng.choice([2, 3, 3])
+        u = np.sort(rng.uniform(-0.55, 0.6, lines)) * half
+        for m in range(1, lines):                    # at least 6 ft apart
+            u[m] = max(u[m], u[m - 1] + 6.5)
+        for m in range(lines):
+            rel = (j - a + 40) % n                   # measured from 40 ft before the corner
+            s0, s1 = rng.uniform(0, 15), span + 45 + rng.uniform(0, 30)
+            inside = (rel > s0) & (rel < s1)
+            fade = smooth((rel - s0) / 20) * smooth((s1 - rel) / 18)
+            drift = walk(45, 0.9)[j] + walk(13, 0.15)[j]
+            depth = ruts * 0.85 * np.clip(1 + walk(18, 0.22)[j], 0.6, 1.5) * rng.uniform(0.85, 1.15)
+            # a wide shallow funnel where it starts, narrowing to a U about 5 ft across
+            width = rng.uniform(4.6, 5.6) * np.clip(1 + walk(22, 0.08)[j], 0.85, 1.15) * (1 + 0.7 * (1 - fade))
+            d = np.abs(lat * inward - (u[m] + drift)) / (width / 2)
+            groove = np.where(d < 1, -np.clip(1 - d ** 2, 0, 1) ** 1.5 / (1 + 0.3 * (1 - fade)),
+                              np.where(d < 1.7, 0.22 * np.sin(np.pi * (d - 1) / 0.7) ** 2, 0))
+            g = groove * depth * fade                # where ruts cross, the deeper one wins; the lips stay
+            R = np.where(inside, np.minimum(R, np.minimum(g, 0)) + np.maximum(g, 0), R)
+    W[on] += R * smooth((half + 3 - D[on]) / 4)
+    W *= smooth((half + 4 - np.minimum(D, 99)) / 5)
     J = obstacles(t, berms=False)                    # leave jump faces and whoops smooth
     return W * (1 - smooth(J / 0.4))
 

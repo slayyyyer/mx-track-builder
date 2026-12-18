@@ -216,7 +216,7 @@ def build(spec, outdir):
     write(MARK, json.dumps({"made_by": "mx-track-builder", "type": t.kind, "borrows_from": t.pack["track"],
                             "credit": t.pack["credit"], "source": os.path.basename(t.file)}, indent=1))
     H, D = terrain.build(t)
-    lo, hi = (-1.0, 12.0) if t.kind == "sx" else (math.floor(H.min()) - 1.0, math.ceil(H.max()) + 1.0)
+    lo, hi = (-3.0 if t.wear else -1.0, 12.0) if t.kind == "sx" else (math.floor(H.min()) - 1.0, math.ceil(H.max()) + 1.0)
     if H.min() <= lo or H.max() >= hi:
         raise SpecError(f"heights {H.min():.1f} to {H.max():.1f} ft do not fit the {lo:g} to {hi:g} ft range")
     Image.fromarray(np.round((H - lo) / (hi - lo) * 65535).astype(np.uint16)).save(os.path.join(out, "terrain.png"))

@@ -24,8 +24,9 @@ def game_dir():
 
 
 class Leg:
-    def __init__(self, name, a, b, items, surface):
+    def __init__(self, name, a, b, items, surface, bleed=0.0):
         self.name, self.a, self.b, self.items, self.surface = name, tuple(a), tuple(b), items, surface
+        self.bleed = float(bleed)                    # feet its features may run on into the next corner
         self.L = math.hypot(b[0] - a[0], b[1] - a[1])
         self.ux, self.uz = (b[0] - a[0]) / self.L, (b[1] - a[1]) / self.L
 
@@ -183,7 +184,8 @@ class Track:
 
     def _lanes(self, lanes):
         self.legs = [Leg(l.get("name", f"Lane {i + 1}"), l["from"], l["to"],
-                         expand(l.get("features"), self.kind, self.presets), l.get("surface", "dirt"))
+                         expand(l.get("features"), self.kind, self.presets), l.get("surface", "dirt"),
+                         l.get("run_into_corner", 0))
                      for i, l in enumerate(lanes)]
         self.raw_to_leg = {i + 1: i for i in range(len(lanes))}
         self.turns = []
@@ -280,7 +282,8 @@ class Track:
             turns.append(pending)
             pending = turns_raw[i]
             legs.append(Leg(s.get("name", f"Straight {i + 1}"), a, b,
-                            expand(s.get("features"), self.kind, self.presets), s.get("surface", "dirt")))
+                            expand(s.get("features"), self.kind, self.presets), s.get("surface", "dirt"),
+                            s.get("run_into_corner", 0)))
             self.raw_to_leg[i + 1] = len(legs) - 1
         if pending is not turns_raw[-1]:
             turns[0] = pending

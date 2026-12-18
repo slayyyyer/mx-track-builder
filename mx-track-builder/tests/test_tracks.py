@@ -134,6 +134,19 @@ class Supercross(Base):
         self.assertIn("overlaps", p)
         self.assertIn("past the end", p)
 
+    def test_run_into_corner_carries_a_jump_past_the_end(self):
+        d = load("sx"); d["lanes"][0]["features"] = [{"shape": "single", "at": 0}]
+        L = Track(self.spec(d)).legs[0].L
+        d["lanes"][0]["features"][0]["at"] = L - 20      # crest near the end, landing past it
+        self.assertIn("past the end", self.problems(d))
+        d["lanes"][0]["run_into_corner"] = 20
+        self.assertNotIn("past the end", self.problems(d))
+        leg = Track(self.spec(d)).legs[0]
+        H = measure.Installed(os.path.join(self.dir, d["name"])).heights()
+        from mxslib import terrain
+        x, z = leg.at(leg.L + 6)
+        self.assertGreater(float(terrain.sample(H, Track(self.spec(d)).scale, np.array([x]), np.array([z]))[0]), 0.5)
+
     def test_finish_run_leaves_the_start_open(self):
         d = load("sx")
         for p in d["start"]["path"][-3:]:            # start lane closer to the run from the finish

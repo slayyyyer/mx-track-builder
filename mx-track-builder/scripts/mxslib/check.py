@@ -159,9 +159,12 @@ def ride(t, H, bad, note):
         if its[0].at < 0:
             bad.append(f"{where}: first feature starts before the straight does")
         left = leg.L - max(i.end for i in its)
-        if left < 0:
-            bad.append(f"{where}: features run {-left:.0f} ft past the end of the {leg.L:.0f} ft straight")
+        if left < -leg.bleed:
+            more = f"; run_into_corner allows {leg.bleed:g}" if leg.bleed else ""
+            bad.append(f"{where}: features run {-left:.0f} ft past the end of the {leg.L:.0f} ft straight{more}")
             continue
+        if left < 0:
+            continue                                 # runs into the corner on purpose
         whoops = its[-1].name == "whoop"
         need = room_whoops if whoops else room_jump
         if left < need:

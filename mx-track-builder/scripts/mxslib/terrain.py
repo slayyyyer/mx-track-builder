@@ -40,14 +40,14 @@ def obstacles(t):
         flat, foot = t.half, t.edge
     reach = 1.0 if t.kind == "sx" else 1.15
     for leg in t.legs:
-        m = foot + 4
+        m = foot + 4 + leg.bleed
         w, X, Z = window(t, min(leg.a[0], leg.b[0]) - m, max(leg.a[0], leg.b[0]) + m,
                          min(leg.a[1], leg.b[1]) - m, max(leg.a[1], leg.b[1]) + m)
         s, l = leg.coords(X, Z)
         a, k = np.abs(l), 1.0
         if mx:
             s, a, k = s + 3.0 * skew[w], a + 2.5 * spread[w], 1 + 0.07 * sag[w]
-        near = (a < foot) & (s > -1) & (s < leg.L + 1)
+        near = (a < foot) & (s > -1) & (s < leg.L + 1 + leg.bleed)
         side = 1 - smooth((a[near] - flat) / (foot - flat))
         h = H[w]
         h[near] = np.maximum(h[near], (profile(leg.items, s) * k)[near] * side)

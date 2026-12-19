@@ -54,6 +54,7 @@ Each straight runs from the previous corner to its own `corner: [x, z]`, rounded
 | `relief` | Natural rise and fall across the map (default 30) |
 | `hills` | List of `[x, z, height, width]`; negative height makes a hollow |
 | `grade_smoothing` | Higher makes the track cut through hills instead of following them (default 60) |
+| `camber` | How much of the hillside's slope the track keeps from side to side: 0 is flat across (default), 0.5 keeps half, so corners on a slope go off-camber |
 | `grass`, `dry_grass`, `dirt` | Colours as `"#rrggbb"` |
 
 ## Features

@@ -137,6 +137,12 @@ def outdoor_ground(t):
     bed = np.r_[bed, bed[:1]]
     D, S = distance_field(t, p, 75)
     lap_h = np.interp(S, np.arange(len(bed)), bed)
+    cam = float(t.ground.get("camber", 0))
+    tilt = 0
+    if cam:                                          # keep part of the hillside's slope across the track: off-camber turns
+        raw = np.r_[sample(B, t.scale, p[:-1, 0], p[:-1, 1]), 0]
+        raw[-1] = raw[0]
+        tilt = cam * (B - np.interp(S, np.arange(len(raw)), raw))
     st = t.start
     end = st.world(st.length, st.lat[-1])
     # height along the start: an even slope off the gate, then level with the lap where they run together
@@ -164,8 +170,12 @@ def outdoor_ground(t):
     ws = 1 - smooth(away / 50)
     G = B.copy()
     G[w] = B[w] * (1 - ws) + np.interp(q, qq, run) * ws
+    if cam:                                          # the start stays level from side to side
+        flat = np.zeros_like(B)
+        flat[w] = ws
+        tilt = tilt * (1 - flat)
     wl = 1 - smooth((D - (t.edge + 2)) / 42)
-    G = G * (1 - wl) + lap_h * wl
+    G = G * (1 - wl) + (lap_h + tilt) * wl
     soft = smooth((D - (t.edge + 2)) / 25)           # rounds the crease on the inside of tight corners
     return G * (1 - soft) + blur(G, 4 / t.scale) * soft, D
 

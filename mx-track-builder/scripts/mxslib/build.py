@@ -94,11 +94,8 @@ def timing(t, cps, first, normal):
 
 
 def shading(t, H, out):
-    light = dict(re.findall(r"^(\w+)\s+\[([^\]]+)\]", dress.lighting(t), re.M))
-    v = lambda k: np.array(list(map(float, light[k].split())))
-    sun, col, amb = v("sun_vector"), v("sun_color"), v("ambient")
-    gz, gx = np.gradient(H, t.scale)
-    ndl = np.clip((-gx * sun[0] + sun[1] - gz * sun[2]) / np.sqrt(gx ** 2 + gz ** 2 + 1) / np.linalg.norm(sun), 0, 1)
+    sun, col, amb = dress.sun(dress.lighting(t))
+    ndl = terrain.facing(H, t.scale, sun)
     img = [np.clip((amb[k] + col[k] * ndl) * 255, 0, 255) for k in range(3)]
     for name, k in (("shading.ppm", 1.0), ("shadingx2.ppm", 0.5)):
         with open(os.path.join(out, name), "wb") as f:
@@ -140,7 +137,7 @@ def minimap(t, out):
     im.resize((2048, 2048), Image.LANCZOS).save(os.path.join(out, "map.png"))
 
 
-def preview(t, H, path):
+def layout_picture(t, H, path):
     """Labelled picture from above, saved beside the track folder."""
     gz, gx = np.gradient(H, t.scale)
     h = np.clip((.6 * gx + .5 * gz + .65) / np.sqrt(gx * gx + gz * gz + 1), 0, 1) * 1.45
@@ -305,6 +302,6 @@ def build(spec, outdir):
     if t.own_assets:
         own_assets(t, out)
     pic = os.path.join(outdir, t.name + "_layout.png")
-    preview(t, H, pic)
+    layout_picture(t, H, pic)
     return t, out, dict(lap=t.lap(), gates=len(normal), statues=len(st), decals=len(dc),
                         low=float(H.min()), high=float(H.max()), picture=pic)

@@ -552,6 +552,265 @@ class Artwork(Base):
             self.assertIn(text, str(e.exception))
 
 
+class Preview(Base):
+    """`preview` on a small made-up track: 128 ft square, with a round lap 40 ft from its middle."""
+    EVEN = "sun_vector [ 0 1 0 ]\nsun_color [ 0 0 0 ]\nambient [ 1 1 1 ]\n"      # shows every colour as it is in its picture
+    RED, GREEN, BLUE, WHITE, DIRT = (220, 0, 0), (0, 200, 0), (0, 0, 230), (255, 255, 255), (100, 80, 60)
+
+    def setUp(self):
+        super().setUp()
+        self.game = os.path.join(self.dir, "game")
+        p = mock.patch.dict(os.environ, MXS_DIR=self.game)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def track(self, decals=(), heights=None, lighting=EVEN, root=None, name="T", tiles="texture @T/dirt.png\n", lap=range(8), deep=40, high=50):
+        f = os.path.join(root or self.game, name)
+        os.makedirs(f)
+        a = np.radians(np.arange(0, 360, 45))
+        gates = "".join(f"20 [{64 + 40 * np.cos(q):.3f} 0 {64 + deep * np.sin(q):.3f}] [{-20 * np.sin(q):.3f} 0 {20 * np.cos(q):.3f}]\n" for q in a)
+        text = {"terrain.hf": f"6 1.000000 0.000000 {high:.6f}\n", "tileinfo": tiles, "lighting": lighting,
+                "decals": "".join(d + "\n" for d in decals),
+                "timing_gates": f"startinggate:\n[64 0 {64 + deep * .9:.3f}] 0\ncheckpoints:\n{gates}firstlap:\n0 1\nnormallap:\n{' '.join(map(str, lap))}\n"}
+        for n, t in text.items():
+            with open(os.path.join(f, n), "w") as h:
+                h.write(t)
+        H = np.zeros((129, 129)) if heights is None else heights
+        Image.fromarray(np.round(H / high * 65535).astype(np.uint16)).save(os.path.join(f, "terrain.png"))
+        np.zeros(64 * 64, np.uint8).tofile(os.path.join(f, "tilemap"))
+        for n, c in dict(dirt=self.DIRT, red=self.RED, green=self.GREEN, blue=self.BLUE, white=self.WHITE).items():
+            Image.new("RGB", (32, 32), c).save(os.path.join(f, n + ".png"))
+        return f
+
+    def scene(self, *a, **k):
+        from mxslib.preview import Scene
+        return Scene(self.track(*a, **k))
+
+    def shows(self, im, places, ppf=4):
+        a = np.asarray(im).astype(int)
+        for (x, z), colour in places.items():
+            got = a[int(z * ppf), int(x * ppf)]
+            self.assertLessEqual(np.abs(got - colour).max(), 4, f"at {x}, {z}: {got}, not {colour}")
+
+    def spot(self, im, colour):
+        """Middle of everything in one colour, as (across, down), 0 to 1. None if it is not to be seen."""
+        a = np.asarray(im).astype(int)
+        y, x = np.nonzero(np.abs(a - colour).max(-1) < 60)
+        return (x.mean() / a.shape[1], y.mean() / a.shape[0]) if len(x) else None
+
+    def test_decals_turn_and_stretch_as_in_the_game(self):
+        # size is the length along the picture's height, the next number how many times wider it is; angles turn it left
+        f = self.track(["[40 80] 0 20 2 @T/four.png", "[90 40] 1.570796 20 2 @T/four.png"])
+        four = np.zeros((32, 64, 3), np.uint8)
+        four[:16, :32], four[:16, 32:], four[16:, :32], four[16:, 32:] = self.RED, self.GREEN, self.BLUE, self.WHITE
+        Image.fromarray(four).save(os.path.join(f, "four.png"))
+        from mxslib.preview import Scene
+        self.shows(Scene(f).paint(0, 0, 128, 128, 4), {
+            (30, 75): self.RED, (50, 75): self.GREEN, (30, 85): self.BLUE, (50, 85): self.WHITE,
+            (20.6, 70.6): self.RED, (19.4, 75): self.DIRT, (30, 69.4): self.DIRT, (59.4, 89.4): self.WHITE, (50, 90.6): self.DIRT,
+            (85, 50): self.RED, (85, 30): self.GREEN, (95, 50): self.BLUE, (95, 30): self.WHITE, (75, 40): self.DIRT})
+        self.shows(Scene(f).paint(45, 25, 43, 60, 4), {            # part of the ground, with the middle of both outside it
+            (5, 50): self.GREEN, (5, 59): self.WHITE, (5, 40): self.DIRT, (40, 25): self.RED, (40, 5): self.GREEN, (30, 15): self.DIRT})
+
+    def test_later_decals_lie_on_top_and_see_through_ones_mix(self):
+        f = self.track(["[40 64] 0 60 1 @T/red.png", "[40 64] 0 20 1 @T/half.png",
+                        "[100 64] 0 20 1 @T/half.png", "[100 64] 0 40 1 @T/red.png"])
+        Image.new("RGBA", (32, 32), (*self.GREEN, 128)).save(os.path.join(f, "half.png"))
+        from mxslib.preview import Scene
+        self.shows(Scene(f).paint(0, 0, 128, 128, 4), {(20, 64): self.RED, (40, 64): (110, 100, 0), (100, 64): self.RED})
+
+    def test_ground_without_decals_shows_its_surface(self):
+        f = self.track(tiles="name a\ntexture @T/checks.png\naddtile\ntexture @T/green.png\naddtile\ntexture @dirt.ppm\n")
+        c = np.zeros((32, 32, 3), np.uint8)
+        c[::2], c[1::2] = (80, 60, 40), (120, 100, 80)
+        Image.fromarray(c).save(os.path.join(f, "checks.png"))
+        T = np.zeros((64, 64), np.uint8)             # a cell is two steps of the height map
+        T[:, 20:40], T[41:, 40:] = 1, 2
+        T.tofile(os.path.join(f, "tilemap"))
+        from mxslib.preview import Scene
+        self.shows(Scene(f).paint(0, 0, 128, 128, 4), {
+            (20, 64): (100, 80, 60), (60, 64): self.GREEN, (100, 81): (100, 80, 60), (100, 83): (124, 99, 81)})
+
+    def test_slopes_facing_the_sun_are_brighter(self):
+        x = np.arange(129.0)
+        H = np.tile(np.clip(20 - np.abs(x - 60), 0, None), (129, 1))      # a ridge with 45 degree sides, crest at x = 60
+        s = self.scene(heights=H, lighting="sun_vector [ [-1 1 0] ]\nsun_color [ 1 1 1 ]\nambient [ .3 .3 .3 ]\n")
+        self.shows(s.above(512), {
+            (50, 64): (130, 104, 78), (20, 64): (101, 81, 60), (70, 64): (30, 24, 18),
+            (38, 64): (101, 81, 60), (42, 64): (130, 104, 78), (58, 64): (130, 104, 78), (62, 64): (30, 24, 18)})
+
+    def test_a_low_sun_shows_the_jumps_a_tracks_own_light_hides(self):
+        from mxslib.preview import Scene, preview
+        across, down = np.meshgrid(np.arange(129.0), np.arange(129.0))
+        for name, along in (("Eastward", across), ("Southward", down)):      # a 5 ft ridge, 14 degrees up and down
+            f = self.track(heights=np.clip(5 - np.abs(along - 60) / 4, 0, None), name=name, tiles=f"texture @{name}/dirt.png\n")
+            for low in (False, True):
+                a = np.asarray(Scene(f, low_sun=low).above(512)).astype(int).sum(-1)
+                up, level, over = (int((a if along is across else a.T)[256, 4 * k]) for k in (50, 100, 70))
+                with self.subTest(ridge=name, low=low):
+                    if low:
+                        self.assertGreater(up, level * 1.2)
+                        self.assertGreater(level, over * 1.2)
+                    else:
+                        self.assertEqual((up, over), (level, level))         # lit evenly, so it does not show
+        files = [preview(f, ["above"], self.dir, width=64, low_sun=low)[0][0] for low in (False, True)]
+        self.assertEqual([os.path.basename(p) for p in files], ["Southward_preview_above.jpg", "Southward_preview_above_low_sun.jpg"])
+
+    def test_a_camera_sees_the_ground_where_it_is_and_nothing_behind_a_hill(self):
+        X, Z = np.meshgrid(np.arange(129), np.arange(129))
+        H = 12.0 * ((np.abs(X - 64) < 20) & (np.abs(Z - 40) < 12))
+        eye, yaw, pitch, fov = (84, 40, 118), -15, 20, 60
+        s = self.scene(["[64 40] 0 6 1 @T/red.png"], H)
+        got = self.spot(s.look(eye, yaw, pitch, fov, size=(480, 270)), self.RED)
+        a, b = np.radians(yaw), np.radians(pitch)    # where a pinhole camera puts it, worked out on its own
+        dx, dy, dz = 64 - eye[0], 12 - eye[1], 40 - eye[2]
+        side, on = dx * np.cos(a) + dz * np.sin(a), dx * np.sin(a) - dz * np.cos(a)
+        deep, up = on * np.cos(b) - dy * np.sin(b), dy * np.cos(b) + on * np.sin(b)
+        k = 0.5 / np.tan(np.radians(fov / 2))
+        self.assertAlmostEqual(got[0], 0.5 + side / deep * k, delta=0.005)
+        self.assertAlmostEqual(got[1], 0.5 - up / deep * k * 16 / 9, delta=0.01)
+        H[80:85] = 45                                # a wall between them
+        s = self.scene(["[64 40] 0 6 1 @T/red.png"], H, name="Wall", tiles="texture @Wall/dirt.png\n")
+        self.assertIsNone(self.spot(s.look(eye, yaw, pitch, fov, size=(480, 270)), self.RED))
+
+    def test_a_side_view_holds_the_whole_lap(self):
+        for deep in (40, 12):                        # as deep as it is wide, and much wider
+            s = self.scene([f"[64 {64 - deep}] 0 8 1 @T/red.png", "[104 64] 0 8 1 @T/green.png", f"[64 {64 + deep}] 0 8 1 @T/blue.png",
+                            "[24 64] 0 8 1 @T/white.png"], name=f"Deep{deep}", deep=deep)
+            for side, (top, right, low, left) in {"south": "RGBW", "west": "GBWR", "north": "BWRG", "east": "WRGB"}.items():
+                im = s.look(*s.side(side), size=(480, 270))
+                at = {k: self.spot(im, c) for k, c in dict(R=self.RED, G=self.GREEN, B=self.BLUE, W=self.WHITE).items()}
+                with self.subTest(side=side, deep=deep):
+                    self.assertNotIn(None, at.values())
+                    self.assertLess(at[top][1], at[left][1])
+                    self.assertLess(at[left][1], at[low][1])
+                    self.assertLess(at[left][0], at[top][0])
+                    self.assertLess(at[top][0], at[right][0])
+                    self.assertTrue(all(0.15 < v < 0.85 for p in at.values() for v in p), at)            # with room around it
+                    self.assertGreater(max(np.ptp([p[i] for p in at.values()]) for i in (0, 1)), 0.5)    # and fills it
+
+    def test_the_whole_map_is_shown_when_the_lap_is_not_on_it(self):
+        corners = ["[8 8] 0 12 1 @T/red.png", "[120 8] 0 12 1 @T/green.png", "[120 120] 0 12 1 @T/blue.png", "[8 120] 0 12 1 @T/white.png"]
+        for name, gates in (("Loose", {"lap": ()}), ("Outside", {"deep": 80})):       # no lap to read; gates beyond the map
+            s = self.scene(corners, name=name, **gates)
+            for side in ("above", "south", "west"):
+                im = s.above(480) if side == "above" else s.look(*s.side(side), size=(480, 270))
+                with self.subTest(gates=name, side=side):
+                    a = np.asarray(im).astype(int)
+                    for colour in (self.RED, self.GREEN, self.BLUE, self.WHITE):
+                        self.assertGreater((np.abs(a - colour).max(-1) < 60).sum(), 200)
+            with self.assertRaisesRegex(SpecError, "no lap"):
+                s.spot(30)
+
+    def test_a_spot_on_the_lap_is_seen_from_behind(self):
+        from mxslib.preview import Scene
+        tower = np.zeros((129, 129))
+        tower[115:, 115:] = 150                      # the camera for 73 ft stands on top of it
+        for feet, heights, lowest in ((100, None, .65), (73, tower, .85)):
+            f = self.track(heights=heights, high=150, name=f"At{feet}", tiles=f"texture @At{feet}/dirt.png\n")
+            x, z = Scene(f).lap[feet]
+            with open(os.path.join(f, "decals"), "w") as h:
+                h.write(f"[{x} {z}] 0 6 1 @At{feet}/red.png\n")
+            s = Scene(f)
+            (ex, _, ez), _, tilt, *_ = s.spot(feet)
+            with self.subTest(feet=feet):
+                across, down = self.spot(s.look(*s.spot(feet), size=(480, 270)), self.RED)
+                self.assertAlmostEqual(across, 0.5, delta=0.05)
+                self.assertTrue(0.35 < down < lowest, down)
+                self.assertLessEqual(tilt, 60)       # looking straight down takes far more memory
+                dx, dz = s.lap[feet + 4] - s.lap[feet - 4]
+                self.assertLess((ex - x) * dx + (ez - z) * dz, 0)
+
+    def test_a_close_up_has_the_tracks_sky_behind_it(self):
+        from mxslib.preview import BACKDROP, Scene
+        f = self.track(lighting=self.EVEN + "".join(f"sky_{q} @T/sky_{q}.png\n" for q in "nesw"))
+        round_ = [self.RED, self.GREEN, self.BLUE, self.WHITE, self.RED]
+        for i, q in enumerate("nesw"):                # each side is half one colour, half the next
+            a = np.zeros((64, 64, 3), np.uint8)
+            a[:, :32], a[:, 32:] = round_[i:i + 2]
+            Image.fromarray(a).save(os.path.join(f, f"sky_{q}.png"))
+        s = Scene(f)
+        for i in range(4):
+            im = s.look((64, 30, 64), i * 90, 0, 60, spot=(64, 64), size=(320, 180))
+            with self.subTest(facing="nesw"[i]):
+                self.assertEqual([im.getpixel((x, 10)) for x in (80, 240)], round_[i:i + 2])
+        self.assertEqual(s.look((64, 30, 64), 0, 0, 60, size=(320, 180)).getpixel((80, 10)), BACKDROP)
+
+    def test_pictures_land_where_asked_and_the_track_is_left_alone(self):
+        from mxslib.preview import preview
+        f = self.track(["[64 64] 0 30 1 @T/red.png"] + ["[64 64] 0 30 1 @T/gone.png"] * 2 + ["[64 64] 0 30 1 @T/torn.png"])
+        Image.effect_noise((64, 64), 50).save(os.path.join(f, "torn.png"))
+        os.truncate(os.path.join(f, "torn.png"), 1000)
+        now = lambda: {n: game.digest(os.path.join(f, n)) for n in os.listdir(f)}
+        was, out = now(), os.path.join(self.dir, "pics")
+        files, lost = preview(f, ["above", "North", "30"], out, width=320)
+        self.assertEqual([os.path.relpath(p, out) for p in files], [f"T_preview_{v}.jpg" for v in ("above", "north", "30ft")])
+        for p in files:
+            with Image.open(p) as im:
+                self.assertEqual(max(im.size), 320)
+        self.assertEqual(dict(lost), {"T/gone.png": 2, "T/torn.png": 1})
+        self.assertEqual(now(), was)
+
+    def test_the_command_takes_a_track_a_folder_or_a_track_file(self):
+        import contextlib
+        import io
+        import mxs
+        name, pics, home = "Made", os.path.join(self.dir, "pics"), os.getcwd()
+        self.addCleanup(os.chdir, home)
+        spec, elsewhere = self.spec(dict(load("sx"), name=name)), os.path.join(self.dir, "elsewhere")
+
+        def run(*args):
+            said = io.StringIO()
+            with mock.patch.object(sys, "argv", ["mxs.py", "preview", *args, "--view", "above"]), contextlib.redirect_stdout(said):
+                with self.assertRaises(SystemExit) as e:
+                    mxs.main()
+            drawn = [line.split(maxsplit=1)[1] for line in said.getvalue().splitlines() if line.startswith("picture")]
+            self.assertTrue(all(map(os.path.isfile, drawn)))
+            return e.exception.code or [os.path.relpath(p, self.dir) for p in drawn], said.getvalue()
+        self.assertIn("run build first", run(spec)[0])
+        beside, other = self.track(root=self.dir, name=name), self.track(["[64 64] 0 9 1 @Made/gone.png"], root=elsewhere, name=name)
+        picture = "Made_preview_above.jpg"
+        got, said = run(spec)                        # its build is beside it, and so is the picture
+        self.assertEqual(got, [picture])
+        self.assertIn(beside, said)
+        got, said = run(spec, "--out", pics)         # still that build
+        self.assertEqual(got, [os.path.join("pics", picture)])
+        self.assertIn(beside, said)
+        got, said = run(spec, "--out", elsewhere)    # built there with the same --out
+        self.assertEqual(got, [os.path.join("elsewhere", picture)])
+        self.assertIn(other, said)
+        self.assertIn("1 decal(s) left out: Made/gone.png", said)
+        os.chdir(pics)
+        self.track()
+        self.assertEqual(run("T")[0], [os.path.join("pics", "T_preview_above.jpg")])     # installed: where you are
+        self.assertEqual(run("T", "--low-sun")[0], [os.path.join("pics", "T_preview_above_low_sun.jpg")])
+        self.assertEqual(run(other)[0], [os.path.join("pics", picture)])
+
+    def test_a_build_or_a_copy_is_drawn_from_its_own_pictures(self):
+        from mxslib.preview import Scene
+        aimx, drawn = os.path.join(self.dir, "aimx"), []
+        for root, name, own, colour in (
+                (self.game, "T", self.RED, self.RED), (aimx, "T", self.GREEN, self.GREEN), (aimx, "T_backup_monday", self.BLUE, self.BLUE),
+                (self.game, "T_two", self.WHITE, self.RED)):     # another installed track, which borrows T's picture
+            f = self.track(["[64 64] 0 30 1 @T/mark.png"], root=root, name=name)
+            Image.new("RGB", (32, 32), own).save(os.path.join(f, "mark.png"))
+            drawn.append((f, colour))
+        for f, colour in drawn:
+            with self.subTest(f):
+                self.shows(Scene(f).paint(0, 0, 128, 128, 4), {(64, 64): colour})
+
+    def test_what_it_cannot_draw_explains_itself(self):
+        from mxslib.preview import preview
+        f = self.track()
+        os.remove(os.path.join(self.track(name="Bare"), "terrain.png"))
+        for name, view, text in (("T", "sideways", "above, south"), ("T", "5000", "ft long"), ("T", "-1", "ft long"),
+                                 ("Bare", "above", "terrain.png")):
+            with self.subTest(text), self.assertRaises(SpecError) as e:
+                preview(os.path.join(self.game, name), [view], self.dir, width=64)
+            self.assertIn(text, str(e.exception))
+        self.assertEqual([n for n in os.listdir(self.dir) if n.startswith("T_preview")], [])
+
+
 class Packaging(unittest.TestCase):
     def test_companions_travel_together(self):
         from mxslib.build import family
@@ -568,6 +827,20 @@ class Packaging(unittest.TestCase):
         a, b = load(".claude-plugin", "plugin.json"), load(".codex-plugin", "plugin.json")
         for k in ("name", "version", "description", "license", "repository"):
             self.assertEqual(a[k], b[k], k)
+
+    def test_every_command_is_in_a_skill(self):
+        import re
+        import subprocess
+        tool = os.path.join(ROOT, "scripts", "mxs.py")
+        usage = subprocess.run([sys.executable, "-B", tool, "-h"], capture_output=True, text=True, check=True).stdout
+        commands = set(re.search(r"\{([\w,]+)\}", usage)[1].split(","))
+        told = set()
+        for root, _, files in os.walk(os.path.join(ROOT, "skills")):
+            for n in files:
+                with open(os.path.join(root, n), encoding="utf-8") as f:
+                    told |= set(re.findall(r"`(\w+) [^`]*[A-Z\[]", f.read()))
+        self.assertIn("preview", commands)
+        self.assertEqual(commands - told, set())
 
 
 class FakeGame:

@@ -1,6 +1,6 @@
 ---
 name: measure-tracks
-description: Use when the user asks how big, steep, long or far apart something is on an installed MX Simulator track, wants tracks compared, wants an obstacle copied from a track they like, or asks what a track is made of.
+description: Use when the user asks how big, steep, long or far apart something is on an installed MX Simulator track, wants tracks compared, wants an obstacle copied from a track they like, wants to see or preview a track without opening the game, or asks what a track is made of.
 ---
 
 # Measure installed MX Simulator tracks
@@ -9,6 +9,7 @@ Reads the player's own track folders. It never changes them. Run the tool as des
 
 - `measure NAME...` gives lap length, hills, every jump (rise, takeoff angle, way down, drop) and every run of whoops (count, spacing, peak to gap, slope) along the racing line.
 - `survey [text] [--limit N]` gives one line per track, most recently ridden first, then percentiles. Use `--limit` first; hundreds of tracks take minutes.
+- `preview NAME [--view VIEW ...] [--low-sun]` draws the track into the current folder (or `--out FOLDER`): its height map with its decals on, in its own light. It gives the whole map from `above` and the whole lap from the `south` unless you ask for other views: `west`, `north`, `east`, or a distance into the lap for a close-up, counted as `measure` counts it. When the track's own light hardly shows its jumps, `--low-sun` brings them out. Trees, banners, other props and their shadows are left out, and ground no decal covers is one flat colour. A side view that misses part of the track means its timing gates do not follow its lanes.
 - `pieces NAME` lists models, decals and surfaces, and marks files that are missing.
 - `compare A B ...` sets tracks side by side: how much of the lap is straight, bends and corners, hairpins and corners of 90 deg or more, how often it changes direction, climbing, side slope, how many jumps, how big, and how many sit on bends, each against how 46 real outdoor tracks spread. Then it scores each pair: two real tracks are typically 0.53 apart, under 0.29 is alike, over 0.96 very different. Names can be installed tracks or built track files.
 

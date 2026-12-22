@@ -25,6 +25,7 @@ Claude Code fills in `${CLAUDE_PLUGIN_ROOT}`. In Codex, or wherever it still sho
 | `install T.yaml` | Copies it into MX Simulator (refuses to replace a track it did not make) |
 | `verify T.yaml` | Confirms the installed copy matches the build |
 | `loadtest T.yaml` | Opens the track until it has loaded (up to 2 minutes), reads the game's log, closes it |
+| `preview TRACK [--view VIEW ...] [--low-sun]` | Draws a track without opening the game: its height map with its decals on, in its own light, without trees, banners, other props or their shadows. TRACK is a built T.yaml, an installed track's name (this shows what the rider changed in the game's editor) or a track folder. VIEW is `above` (the whole map), `south`, `west`, `north` or `east` (the whole lap from that side), or feet into the lap for a close-up. `--low-sun` lights it from low in the north-west instead, which brings out jumps and ruts |
 | `compare A B ...` | How unlike tracks ride, pair by pair; names of installed tracks or built track files |
 
 ## Steps
@@ -34,7 +35,7 @@ Claude Code fills in `${CLAUDE_PLUGIN_ROOT}`. In Codex, or wherever it still sho
 3. **Lay out the line first.** Set lanes or corners, start and finish. Give a new track its own shape: compare it with the pictures of the tracks this rider already has, and change at least three of these: lane direction, slant, corner mix (hairpin, square, bowl, gentle bend), which side starts, where the long lane goes. Moving the same jumps onto the same back-and-forth lanes reads as the same track. Outdoors, change the ground too (`hills` landforms, `dunes`, `raise`, `relief`) and the width, and put some jumps on bends; real outdoor tracks put about 60 percent of their jumps on a bend and have about one hairpin per 1,000 ft. A `line` with a radius only on its hairpins and real corners mixes those with sweepers and straights; see `references/track-file.md`. Bigger numbers on the same recipe still read as the same track. Run `straights` and read the lengths; for a `line`, try layouts with `straights T.yaml --picture P.png` before the full build.
 4. **Place features** by distance along each straight, using the preset shapes. Their sizes come from measured tracks; `references/sizes.md` has the ranges.
 5. **Build.** Fix every `PROBLEM` line in the YAML. Read the `note` lines and decide on each. Outdoors, `check` rides each double, triple, table, step-up and big single and says at what speeds it lands on its landing, against a rough guess of the speed a rider has there; "may come up short" means move it further from the corner before it or shorten the gap. Then run `compare` on the new track and the rider's other tracks: two real tracks are typically 0.53 apart, and under 0.3 reads as the same track.
-6. **Look at the picture** it names. Check the flow, the start merging into the lap, and that each straight has the obstacle you meant.
+6. **Look at the picture** it names. Check the flow, the start merging into the lap, and that each straight has the obstacle you meant. Then run `preview T.yaml` and look at the two pictures it names: they show the ground and its paint close to how the game draws them. Look closer wherever something could be wrong, with `--view 1250 2400` for 1,250 and 2,400 ft into the lap; `measure` gives each jump's distance. If the jumps hardly show, the track's sun is too high or too soft. Look again with `--low-sun`, and offer the rider a lower sun for the track itself (`lighting` in `references/track-file.md`), since its jumps will be as hard to see in the game. Show the rider the previews before installing.
 7. **Install, verify, load-test** (below).
 8. **Report** lap length, what is on each straight, whose assets it borrows, and that only the rider can judge feel. Ask for one lap of feedback, then use the `tune-track` skill.
 
@@ -44,7 +45,7 @@ For a track this tool did not build, use `base` (outdoor; `references/track-file
 
 ## Custom artwork
 
-For themed banners, decals or painted ground, use the `art` section in `references/track-file.md`. Draw the pictures with a small Pillow script kept in the art folder, look at them on one contact sheet before placing them, then check the track picture, which shows the paint. The same section also covers your own sky, light and 3D models; look at those in the game, not just in the picture.
+For themed banners, decals or painted ground, use the `art` section in `references/track-file.md`. Draw the pictures with a small Pillow script kept in the art folder, look at them on one contact sheet before placing them, then `preview` the built track, which shows them in place. The same section also covers your own sky, light and 3D models. A close-up shows the light and sky; look at models in the game.
 
 ## Installing
 

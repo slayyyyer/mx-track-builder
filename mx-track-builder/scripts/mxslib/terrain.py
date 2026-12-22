@@ -181,6 +181,12 @@ def sample(H, scale, x, z):
             + H[a, b + 1] * (1 - u) * v + H[a + 1, b + 1] * u * v)
 
 
+def facing(H, scale, sun):
+    """How squarely the ground faces the sun at every height: 1 straight on, 0 side on or turned away."""
+    gz, gx = np.gradient(H, scale)
+    return np.clip((-gx * sun[0] + sun[1] - gz * sun[2]) / np.sqrt(gx ** 2 + gz ** 2 + 1) / np.linalg.norm(sun), 0, 1)
+
+
 def distance_field(t, pts, reach, area=None):
     """For every pixel near the line: distance to it, and how far along it (point index). With `area`
     (slices from `window`) only that part of the map, which must hold the line and its reach."""

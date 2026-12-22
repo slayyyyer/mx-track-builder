@@ -6,7 +6,7 @@
     {
       "name": "mx-track-builder",
       "source": "./mx-track-builder",
-      "description": "Design, build, measure and tune MX Simulator supercross and outdoor tracks."
+      "description": "Design, build, preview, measure and tune MX Simulator supercross and outdoor tracks."
     }
   ]
 }

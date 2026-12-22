@@ -103,6 +103,23 @@ def built(a):
     return os.path.join(outdir(a), Track(a.track).name)
 
 
+def cmd_preview(a):
+    from mxslib.preview import preview
+    made = a.track.lower().endswith((".yaml", ".yml"))
+    src = built(a) if made else folder(a.track)
+    if made and not os.path.isdir(src):              # built beside its file, and --out is only for the pictures
+        src = folder(a.track)
+        if not os.path.isdir(src):
+            raise SpecError(f"there is no {src} yet; run build first")
+    files, lost = preview(src, a.view, outdir(a) if made else os.path.abspath(a.out or "."),
+                          os.path.basename(src if made else os.path.normpath(a.track)), low_sun=a.low_sun)
+    print(f"drew {src}")
+    for f in files:
+        print(f"picture {f}")
+    for ref, n in lost.most_common():
+        print(f"note     {n} decal(s) left out: {ref} is missing or damaged")
+
+
 def cmd_install(a):
     if show_check(a) and not a.force:
         sys.exit("not installed: fix the problems above first")
@@ -153,6 +170,14 @@ def main():
     c.add_argument("--limit", type=int, help="only the most recently ridden")
     c = add("pieces", lambda a: measure.pieces(folder(a.name)), "list the models, decals and surfaces a track uses", track=False)
     c.add_argument("name")
+    c = add("preview", cmd_preview, "draw a track without opening the game: its height map, decals and light", track=False)
+    c.add_argument("track", help="an installed track, a track folder, or a track file (.yaml) that has been built")
+    c.add_argument("--view", nargs="+", default=["above", "south"], metavar="VIEW",
+                   help="any of: above; south, west, north or east, the side to see the whole lap from; or a distance into "
+                        "the lap in feet, as `measure` gives them, for a close-up (default: above south)")
+    c.add_argument("--low-sun", action="store_true",
+                   help="light it from low in the north-west, not with the track's own sun, so that jumps and ruts stand out")
+    c.add_argument("--out", help="folder for the pictures (default: beside the track file, otherwise the current folder)")
     c = add("compare", lambda a: measure.compare([folder(n) for n in a.names]) and None,
             "how unlike installed tracks or built track files ride, pair by pair", track=False)
     c.add_argument("names", nargs="+")

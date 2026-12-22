@@ -16,6 +16,16 @@ def lighting(t):
     return t.art.lighting or read(t, "lighting")
 
 
+def sun(text):
+    """Which way the sun is, its colour and the colour of the shade, from what a `lighting` file says."""
+    out = []
+    for key, usual in (("sun_vector", (-1, 1.2, 1)), ("sun_color", (.8, .78, .74)), ("ambient", (.4, .4, .42))):
+        m = re.search(rf"^\s*{key}\b(.*)", text, re.M)
+        v = [float(n) for n in re.findall(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?", m[1])] if m else []
+        out.append(np.array(v[:3] if len(v) >= 3 else usual, float))
+    return out
+
+
 def read(t, name):
     with open(os.path.join(t.src, name), encoding="latin-1") as f:
         return f.read()

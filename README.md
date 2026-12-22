@@ -6,6 +6,8 @@ A plugin for Claude Code and Codex that makes MX Simulator tracks, supercross an
 - **tune-track** turns feedback like "can't skim the whoops" into the right change.
 - **measure-tracks** reads jumps and whoops off the tracks you already have, and `compare` says how much alike two tracks ride.
 
+To see a track without opening the game, ask for a preview. It draws the height map with its decals on, in the track's own light or under a low sun that brings out the jumps, for a track you are building or any you have installed: the whole map from above, the whole lap from one side, or a close-up of any spot. Trees, banners, other objects and their shadows are left out.
+
 Sizes come from measuring real tracks, and every build is checked for blocked lanes, missing files, steps in the ground and whoops too steep to skim.
 
 ## Needs
@@ -40,6 +42,7 @@ From the inner `mx-track-builder` folder:
 
 ```
 python scripts/mxs.py build examples/outdoor.yaml --out .
+python scripts/mxs.py preview examples/outdoor.yaml --out .
 python scripts/mxs.py install examples/outdoor.yaml --out .
 python scripts/mxs.py loadtest examples/outdoor.yaml
 ```

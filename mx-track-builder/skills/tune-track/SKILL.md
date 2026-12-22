@@ -44,7 +44,7 @@ Override one obstacle in place, leaving the others alone: `{shape: single, at: 6
 ## Then
 
 1. Change only what the feedback covers. Resizing a feature moves its crest and end, so re-read `straights` and shift its neighbours to keep their gaps.
-2. `build`, fix any `PROBLEM`, then install, verify and load-test as in `build-track`.
+2. `build`, fix any `PROBLEM`, and look at each spot you changed with `preview T.yaml --view FEET`. Then install, verify and load-test as in `build-track`.
 3. Report a small before/after table in feet and degrees, anything else that moved as a result, and what to try if it still isn't right. Say it is built and measured; whether it rides right is theirs to call.
 
 If a second change to the same obstacle misses, stop adjusting by feel. Measure that obstacle on tracks they ride often (`survey --limit 15`, `measure NAME`) and compare. That is how unskimmable whoops turned out to be steeper than all 61 sets measured.

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MX Track Builder: build MX Simulator tracks by asking</title>
+<meta name="description" content="A Claude Code and Codex plugin that builds MX Simulator tracks. Ask for one, ride it, say what felt wrong, and it gets changed.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://slayyyyer.github.io/mx-track-builder/">
+<meta property="og:title" content="MX Track Builder">
+<meta property="og:description" content="Ask for an MX Simulator track, ride it, say what felt wrong, and it gets changed.">
+<meta property="og:image" content="https://slayyyyer.github.io/mx-track-builder/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23f5b83d' d='M1 25c8 0 9-14 14-14h4c5 0 5 14 12 14z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono&amp;family=Host+Grotesk:wght@400;500&amp;display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="container top">
+  <a class="mark" href="./">MX Track Builder</a>
+  <a href="https://github.com/slayyyyer/mx-track-builder">GitHub</a>
+</header>
+
+<main id="main">
+  <section class="container hero">
+    <div class="pitch">
+      <h1>Ask for a track. <br>Go ride it.</h1>
+      <p class="lead">A Claude Code and Codex plugin that builds MX Simulator tracks.</p>
+      <a class="btn" href="#install">Install the plugin</a>
+    </div>
+    <figure class="hero-track">
+      <img src="img/baker-hills.webp" srcset="img/baker-hills-small.webp 900w, img/baker-hills.webp 1772w" sizes="(min-width: 90rem) 940px, (min-width: 60rem) 66vw, 100vw"
+           width="1772" height="1036" fetchpriority="high"
+           alt="Baker Hills seen from the air: a winding dirt lap with doubles, whoops and rutted corners on green hills">
+      <figcaption>Baker Hills, an outdoor track built with the plugin</figcaption>
+    </figure>
+  </section>
+
+  <section class="container">
+    <h2>Say what felt wrong</h2>
+    <p class="lead">It changes the one measurement behind it and rebuilds the track.</p>
+    <table class="say">
+      <thead>
+        <tr><th scope="col">You say</th><th scope="col">It does</th></tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">“I can’t skim the whoops.”</th><td>Lowers them to a 14 to 17° slope</td></tr>
+        <tr><th scope="row">“Too much lip.”</th><td>Cuts the lip angle by a third to a half</td></tr>
+        <tr><th scope="row">“I keep casing it.”</th><td>Moves the landing 5 to 8 ft closer</td></tr>
+        <tr><th scope="row">“Those doubles are too tight.”</th><td>Opens the gap by 10 to 15 ft</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="container">
+    <h2>See it before you ride it</h2>
+    <p class="lead">Preview any track you have, without opening the game.</p>
+    <div class="pictures">
+      <figure>
+        <img src="img/daisydome.webp" width="1378" height="749" loading="lazy"
+             alt="DAISYDOME seen from the air: bent rhythm lanes, two whoop sections, a sand section and a pink daisy painted on the dirt">
+        <figcaption>The whole lap: DAISYDOME, supercross</figcaption>
+      </figure>
+      <figure>
+        <img class="shot" src="img/baker-hills-double.webp" width="1200" height="720" loading="lazy"
+             alt="A double jump on Baker Hills from close behind, with a rutted corner and more jumps on the hill beyond it">
+        <figcaption>Or any spot on it: Baker Hills, 430 ft in</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="container" id="install">
+    <h2>Install it</h2>
+    <p class="lead">Two commands, a new session, then ask for a track.</p>
+    <div class="panels">
+      <div>
+        <h3>Claude Code</h3>
+        <code>/plugin marketplace add slayyyyer/mx-track-builder</code>
+        <code>/plugin install mx-track-builder@mx-track-builder</code>
+      </div>
+      <div>
+        <h3>Codex</h3>
+        <code>codex plugin marketplace add slayyyyer/mx-track-builder</code>
+        <code>codex plugin add mx-track-builder@mx-track-builder</code>
+      </div>
+      <div class="needs">
+        <h3>You also need</h3>
+        <ul>
+          <li>Windows with MX Simulator</li>
+          <li>Python 3 and four packages <code>py -3 -m pip install numpy scipy pillow PyYAML</code></li>
+          <li>The installed tracks it borrows scenery from: <span class="name">26BHFSXRd1Miami</span> for supercross, <span class="name">oakhill2025</span> for outdoor</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="container foot">
+  <p>The plugin is MIT licensed. The scenery it borrows belongs to other track makers, so ask them before you release a track.</p>
+  <a href="https://github.com/slayyyyer/mx-track-builder">Full guide and source on GitHub</a>
+</footer>
+</body>
+</html>

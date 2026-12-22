@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -19,13 +20,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 from mxslib import game, measure  # noqa: E402
 from mxslib.build import MARK, build  # noqa: E402
-from mxslib.check import check  # noqa: E402
+from mxslib.check import check, close_pass  # noqa: E402
 from mxslib.layout import SpecError, Track, game_dir  # noqa: E402
 from mxslib.shapes import PRESETS, Item, expand  # noqa: E402
 
-EX = {k: os.path.join(ROOT, "examples", f) for k, f in (("sx", "baker-sx.yaml"), ("mx", "outdoor.yaml"), ("angled", "angled-sx.yaml"))}
+EX = {k: os.path.join(ROOT, "examples", f) for k, f in (("sx", "baker-sx.yaml"), ("mx", "outdoor.yaml"),
+                                                       ("angled", "angled-sx.yaml"), ("flow", "flowing.yaml"))}
 HAVE = {"sx": os.path.isdir(os.path.join(game_dir(), "26BHFSXRd1Miami")),
         "mx": os.path.isdir(os.path.join(game_dir(), "oakhill2025"))}
+HAVE["flow"] = HAVE["mx"] and any(os.path.exists(os.path.join(game_dir(), "cj_dustbowl" + e)) for e in ("", ".saf"))
 # terrain of the BakerSX the rider tuned
 BAKER_TERRAIN = "6e2e8dfbced09e48cb3128542d070996737b5898f7d4d648e7daab6deb560cca"
 
@@ -108,12 +111,57 @@ class Shapes(unittest.TestCase):
                 self.assertAlmostEqual(it.crest()[2], h, 1)
                 self.assertAlmostEqual(float(it.f(it.length)), 0, 2)
 
+    def test_a_double_can_change_its_own_landing(self):
+        its = expand([{"shape": "double", "at": 0, "gap": 66, "landing": {"height": 4.5, "down": 24}},
+                      {"shape": "double", "at": 300, "gap": 66}], "mx", PRESETS["mx"])
+        land = [i for i in its if i.name == "landing"]
+        self.assertEqual([i.params["height"] for i in land], [4.5, PRESETS["mx"]["landing"]["height"]])
+        self.assertEqual(land[0].params["down"], 24)
+        self.assertAlmostEqual(land[0].crest()[0] - its[0].crest()[1], 66, 6)   # the gap still holds
+        with self.assertRaises(SpecError):
+            expand([{"shape": "double", "at": 0, "landing": {"heigth": 4}}], "mx", PRESETS["mx"])
+
     def test_rhythm_spaces_evenly(self):
         its = expand([{"rhythm": ["single", "table", {"shape": "single", "height": 3}], "at": 4, "gap": 2}], "sx", PRESETS["sx"])
         self.assertEqual([round(b.at - a.end, 6) for a, b in zip(its, its[1:])], [2, 2])
 
 
 @unittest.skipUnless(HAVE["sx"], "26BHFSXRd1Miami is not installed")
+class Corners(unittest.TestCase):
+    """How a `line` lap rounds its points, and how hairpins and corners are counted."""
+    def lap(self, P, R):
+        from mxslib.flow import rounded
+        X, q, apex, radii = rounded(np.array(P, float), R)
+        return X, q, radii
+
+    def test_a_radius_makes_that_corner_and_leaves_straights(self):
+        _, q, radii = self.lap([[0, 0], [1000, 0], [1000, 600], [0, 600]], [40] * 4)
+        np.testing.assert_allclose(radii, 40)
+        self.assertAlmostEqual(q[-1], 3200 - 8 * 40 + 2 * np.pi * 40, delta=1)
+
+    def test_without_a_radius_a_corner_sweeps_as_wide_as_it_can(self):
+        _, q, radii = self.lap([[0, 0], [1000, 0], [1000, 600], [0, 600]], [None] * 4)
+        np.testing.assert_allclose(radii, 300)       # half the short side either way
+        self.assertAlmostEqual(q[-1], 3200 - 8 * 300 + 2 * np.pi * 300, delta=1)
+
+    def test_corners_with_too_little_room_explain_themselves(self):
+        with self.assertRaises(SpecError) as e:
+            self.lap([[0, 0], [1000, 0], [1000, 100], [0, 100]], [60] * 4)
+        self.assertIn("their corners need 120 ft of the 100 ft", str(e.exception))
+        with self.assertRaises(SpecError) as e:
+            self.lap([[0, 0], [1000, 0], [100, 60], [-200, 300]], [None, 40, None, None])
+        self.assertIn("ft of run on each side", str(e.exception))
+
+    def test_hairpins_and_corners_are_counted_once(self):
+        def count(P, R):
+            X, q, _ = self.lap(P, R)
+            X, s = np.vstack([X, X[:1]]), np.arange(0, q[-1], 1.0)   # q runs on back to the first point
+            P = np.c_[np.interp(s, q, X[:, 0]), np.interp(s, q, X[:, 1])]
+            return measure.turns(P, 200, np.radians(150)), measure.turns(P, 120, np.radians(90))
+        self.assertEqual(count([[0, 0], [1000, 0], [1000, 60], [0, 60]], [30] * 4), (2, 2))   # two 180s
+        self.assertEqual(count([[0, 0], [1000, 0], [1000, 600], [0, 600]], [40] * 4), (0, 4))
+
+
 class Supercross(Base):
     def test_example_builds_clean_and_unchanged(self):
         _, out, _ = build(EX["sx"], self.dir)
@@ -167,7 +215,8 @@ class Supercross(Base):
         d = load("sx"); d["own_assets"] = True
         self.assertEqual(self.problems(d), "")
         out = os.path.join(self.dir, d["name"])
-        src = json.load(open(os.path.join(ROOT, "packs", "miami-sx.json")))["track"]
+        with open(os.path.join(ROOT, "packs", "miami-sx.json")) as f:
+            src = json.load(f)["track"]
         for f in ("statues", "decals", "billboards", "timing_gates", "tileinfo"):
             with open(os.path.join(out, f), encoding="latin-1") as h:
                 self.assertNotIn("@" + src.lower() + "/", h.read().lower(), f)
@@ -202,7 +251,10 @@ class Supercross(Base):
 class Outdoor(Base):
     def test_example_builds_clean(self):
         build(EX["mx"], self.dir)
-        self.assertEqual(check(EX["mx"], self.dir)[0], [])
+        bad, notes = check(EX["mx"], self.dir)
+        self.assertEqual(bad, [])
+        rides = [n for n in notes if "lands on the landing at" in n]
+        self.assertGreaterEqual(len(rides), 8, notes)  # each double, triple, table and step-up is ridden
 
     def test_finish_banner_stands_across_the_track(self):
         t, out, _ = build(EX["mx"], self.dir)
@@ -218,6 +270,208 @@ class Outdoor(Base):
         for i in (0, 1, 2, 3):
             d["straights"][i]["radius"] = 20
         self.assertIn("ft apart", self.problems(d))
+
+
+@unittest.skipUnless(HAVE["flow"], "cj_dustbowl and oakhill2025 are not both installed")
+class Flowing(Base):
+    def test_example_has_hairpins_and_bends(self):
+        c = Track(EX["flow"]).curve
+        f = c.shape()
+        self.assertGreaterEqual(f["hairpins"], 3)
+        self.assertTrue(0.23 < f["straight"] < 0.52 and f["longest"] > 300, f)
+        self.assertLess(min(c.radius), 35)
+        c.sketch(Track(EX["flow"]), os.path.join(self.dir, "sketch.png"))
+        with Image.open(os.path.join(self.dir, "sketch.png")) as im:
+            self.assertEqual(im.size, (1000, 1000))
+
+    def test_soft_inside_smooths_the_inside_edge_of_ruts(self):
+        from mxslib import terrain
+        d = load("flow")
+        d["wear"] = {"bumps": 0, "ruts": 1}
+        plain = terrain.wear(Track(self.spec(d)))
+        d["wear"]["soft_inside"] = 0                  # off: exactly the ruts every other track has
+        self.assertTrue(np.array_equal(plain, terrain.wear(Track(self.spec(d)))))
+        d["wear"]["soft_inside"] = 1
+        soft = terrain.wear(Track(self.spec(d)))
+        self.assertLess(np.clip(soft, 0, None).sum(), 0.75 * np.clip(plain, 0, None).sum())   # the inside lips go
+        self.assertAlmostEqual(soft.min(), plain.min(), delta=0.05)                            # as deep as before
+        d["wear"]["soft_inside"] = 2
+        with self.assertRaises(SpecError):
+            Track(self.spec(d))
+
+    def test_gates_keep_to_the_lap_round_hairpins(self):
+        from mxslib.build import checkpoints
+        t = Track(EX["flow"])
+        c = t.curve
+        cps, _, normal = checkpoints(t)
+        G = np.array([cps[g] for g in normal])
+        P, D = G[:, 1:3], G[:, 3:5] / G[:, [0]]
+        near = c.s[((c.P[None] - P[:, None]) ** 2).sum(-1).argmin(1)]
+        o = np.argsort(c.project(P[:, 0], P[:, 1], near)[0])
+        P, D = P[o], D[o]
+        line = []
+        for a, b, u, v in zip(P, np.roll(P, -1, 0), D, np.roll(D, -1, 0)):   # the curve `compare` draws through them
+            l, q = np.hypot(*(b - a)), np.linspace(0, 1, 40)[:, None]
+            line.append((2 * q ** 3 - 3 * q ** 2 + 1) * a + (q ** 3 - 2 * q ** 2 + q) * u * l
+                        + (-2 * q ** 3 + 3 * q ** 2) * b + (q ** 3 - q ** 2) * v * l)
+        L = np.vstack(line)
+        far = np.sqrt(((L[:, None] - c.P[None, ::3]) ** 2).sum(-1).min(1)).max()
+        self.assertLess(far, 4)                       # with a gate every 85 ft it cut 11 ft inside a hairpin
+        self.assertLess(len(P), 110)                  # no more gates than real tracks use
+
+    def test_banners_thin_out(self):
+        from mxslib import dress
+        def banners(setting):
+            d = load("flow")
+            if setting is not None:
+                d["dress"]["banners"] = setting
+            t, got = Track(self.spec(d)), []
+            dress.flow_edges(t, lambda x, z, ang, role, tex=None: got.append(role), ["a"])
+            return got.count("banner")
+        full = banners(None)
+        self.assertGreater(full, 8)
+        self.assertEqual(banners({"count": 4}), full)
+        self.assertLess(banners({"every": 2, "count": 3}), full * 0.5)
+        self.assertEqual(banners("none"), 0)
+        self.assertEqual(banners({"count": 0}), 0)
+        with self.assertRaises(SpecError):
+            banners({"every": 0})
+
+    def test_bad_points_explain_themselves(self):
+        def bad(change, text):
+            d = load("flow"); change(d["line"])
+            with self.assertRaises(SpecError) as e:
+                Track(self.spec(d))
+            self.assertIn(text, str(e.exception))
+        bad(lambda L: L[4].update(radius=10), "radius")
+        bad(lambda L: L[4].update(xz=L[5]["xz"]), "apart")
+        bad(lambda L: L[4].update(color="red"), "does not take")
+
+    def test_distance_along_the_lap_runs_on_smoothly(self):
+        c = Track(EX["flow"]).curve
+        s = np.arange(0, c.lap, 5.0)
+        for side in (-15.0, 0.0, 15.0):
+            x, z = c.at(s, side)
+            s2, l = c.project(x, z, s + 4)
+            ds = (s2 - s + c.lap / 2) % c.lap - c.lap / 2
+            self.assertLess(np.abs(ds).max(), 0.5, side)
+            self.assertLess(np.abs(l - side).max(), 0.5, side)
+
+    def test_example_builds_clean_on_its_own_assets(self):
+        d = load("flow"); d["own_assets"] = True
+        p = self.spec(d)
+        build(p, self.dir)
+        bad, notes = check(p, self.dir)
+        self.assertEqual(bad, [])
+        self.assertTrue(any("lands on the landing at" in n for n in notes), notes)
+        out = os.path.join(self.dir, d["name"])
+        for f in ("statues", "decals", "billboards", "timing_gates", "tileinfo"):
+            with open(os.path.join(out, f), encoding="latin-1") as h:
+                text = h.read().lower()
+            for src in ("@cj_dustbowl/", "@oakhill2025/"):
+                self.assertNotIn(src, text, f)
+        own = [f for f in os.listdir(out) if f.startswith("own-")]
+        self.assertTrue(any("_lod" in f for f in own))           # models bring their distance versions
+        self.assertTrue(any(f.endswith("_tnorm.png") or f.endswith("_norm.png") for f in own))
+        c = measure.character(out)
+        self.assertGreaterEqual(c["hairpins"] * c["lap"] / 1000, 3)
+        self.assertEqual(measure.difference(c, c), 0)
+
+    def test_close_lanes_are_caught(self):
+        d = load("flow")
+        L = {p["name"]: p for p in d["line"]}
+        L["Top hairpin two"]["radius"] = L["Top hairpin two exit"]["radius"] = 22
+        L["Top hairpin two exit"]["xz"] = [656, 140]          # lanes 44 ft apart on the way back down
+        L["Ridge"]["xz"] = [656, 420]
+        self.assertIsNone(close_pass(Track(EX["flow"])))
+        near = close_pass(Track(self.spec(d)))
+        self.assertAlmostEqual(near[0], 44, delta=2)
+        self.assertAlmostEqual(near[1], 58, delta=1)
+
+
+@unittest.skipUnless(HAVE["mx"], "oakhill2025 is not installed")
+class Rework(Base):
+    """A new lap on the ground and among the scenery of an older track."""
+    LINE = [dict(xz=[300, 300], radius=60), dict(xz=[900, 300], radius=60), dict(xz=[900, 900], radius=60, berm=0),
+            dict(xz=[300, 900], radius=60)]
+
+    def old(self):
+        """An older track beside the new track file: a hill off the lap, and an 8 ft jump the new lap runs over."""
+        d = os.path.join(self.dir, "Old")
+        os.makedirs(d)
+        X, Z = np.meshgrid(np.arange(257) * 4.8, np.arange(257) * 4.8)
+        H = 40 * np.exp(-((X - 600) ** 2 + (Z - 600) ** 2) / (2 * 90 ** 2)) \
+            + 8 * np.exp(-((X - 600) / 11) ** 2) * (np.abs(Z - 300) < 32) + 5
+        Image.fromarray(np.round(H / 60 * 65535).astype(np.uint16)).save(os.path.join(d, "terrain.png"))
+        tree = "@oakhill2025/statue/trees/bigtrunk.jm @oakhill2025/statue/trees/bigtrunk.png null"
+        stake = "@oakhill2025/statue/acerbis.stake.jm @oakhill2025/statue/acerbis.stake.png null"
+        pic = "@oakhill2025/statue/banners/banner-RM.png"
+        for f, text in {"terrain.hf": "7 4.8 0 60\n", "timing_gates": "",
+                        "statues": f"[600.0 0.0 302.0] 0.5 {tree}\n[600.0 0.0 400.0] 0.5 {tree}\n[640.0 0.0 400.0] 0.5 {stake}\n",
+                        "billboards": f"[700.0 -1.0 301.0] 50 0.5 {pic}\n[700.0 -1.0 420.0] 50 0.5 {pic}\n[720.0 0.0 326.0] 6 0.5 {pic}\n",
+                        "decals": "[600.0 600.0] 1.5 100 1 @oakhill2025/decal/sand2.png\n"
+                                  "[500.0 600.0] 1.5 100 1 @oakhill2025/decal/other.png\n"}.items():
+            with open(os.path.join(d, f), "w") as h:
+                h.write(text)
+        return H
+
+    def track(self, **base):
+        return self.spec(dict(name="NewTest", type="mx", base=dict(dict(track="Old"), **base), line=self.LINE,
+                              settings=dict(res=9, scale=1.2), ground=dict(rough=0), finish=dict(straight=2, at=100),
+                              start=dict(path=[[1100, 1010, 84], [900, 980, 50], [700, 930, 30], [560, 900, 22]]),
+                              dress=dict(trees=0, trees2=0, bushes=0, grass=0)))
+
+    def test_ground_keeps_the_hills_and_loses_the_old_jumps(self):
+        from mxslib import terrain
+        H = self.old()
+        raw = terrain.natural(Track(self.track(soften=0)))
+        for x, z in ((600, 600), (480, 700), (24, 1200), (1228, 1228)):
+            self.assertAlmostEqual(raw[int(z / 1.2), int(x / 1.2)], H[int(z / 4.8), int(x / 4.8)], delta=0.6)
+        soft = terrain.natural(Track(self.track(soften=30)))
+        self.assertGreater(soft[500, 500], 38)                 # the hill stands
+        jump = soft[250, 450:550]
+        self.assertLess(jump.max() - jump.min(), 3.5)          # an 8 ft jump is down to a swell
+        self.assertGreater(raw[250, 450:550].max() - raw[250, 450:550].min(), 6.5)
+
+    def test_scenery_stays_where_it_is_clear_of_the_new_lap(self):
+        self.old()
+        p = self.track(props=["bigtrunk"], billboards=True, decals=["sand2"])
+        t, out, _ = build(p, self.dir)
+        self.assertEqual(check(p, self.dir)[0], [])
+
+        def read(name):
+            with open(os.path.join(out, name)) as f:
+                return f.read().splitlines()
+        trees = [l for l in read("statues") if "bigtrunk" in l]
+        self.assertEqual([l.split("]")[0] for l in trees], ["[600.0 0.0 400.0"])          # not the one on the lane
+        self.assertFalse([l for l in read("statues") if l.startswith("[640.0")])          # nor what was not asked for
+        self.assertEqual([l.split("]")[0] for l in read("billboards")], ["[700.0 -1.0 420.0", "[720.0 0.0 326.0"])
+        paint = read("decals")
+        self.assertIn("ground.png", paint[0])
+        self.assertTrue(paint[1].startswith("[600.0 600.0] 1.5 100"))                     # under the new dirt
+        self.assertFalse([l for l in paint if "other.png" in l])
+        self.assertIn("lane.png", paint[2])          # the painted lane again, over the older ground pictures
+        with Image.open(os.path.join(out, "lane.png")) as im:
+            k = im.width / t.world
+            seen = lambda x, z: im.getpixel((int(x * k), int(z * k)))[3]
+            self.assertEqual(im.mode, "RGBA")
+            self.assertGreater(seen(600, 300), 250)  # solid where you ride, clear where the older ground shows
+            self.assertEqual(seen(600, 600), 0)
+
+    def test_no_second_lane_picture_when_no_ground_pictures_are_kept(self):
+        self.old()
+        _, out, _ = build(self.track(), self.dir)
+        self.assertFalse(os.path.exists(os.path.join(out, "lane.png")))
+        with open(os.path.join(out, "decals")) as f:
+            self.assertNotIn("lane.png", f.read())
+
+    def test_bad_base_explains_itself(self):
+        self.old()
+        for base, text in ((dict(track="NoSuchTrack"), "NoSuchTrack"), (dict(sotfen=3), "does not take"),
+                           (dict(soften=-1), "soften"), (dict(props=["nothing_like_this"]), "nothing_like_this")):
+            with self.subTest(text), self.assertRaises(SpecError) as e:
+                Track(self.track(**base))
+            self.assertIn(text, str(e.exception))
 
 
 @unittest.skipUnless(HAVE["mx"], "oakhill2025 is not installed")
@@ -267,6 +521,14 @@ class Artwork(Base):
         self.assertTrue(any(q.startswith("[1000.000000 5.000000 700.000000]") for q in own))
         self.assertTrue(os.path.exists(os.path.join(out, "art-m.jm")))
 
+    def test_a_picture_brings_its_bump_and_shine_maps(self):
+        p = self.track({"dirt": "a.png"})
+        for f in ("a_tnorm.png", "b_tnorm.png"):
+            Image.new("RGB", (64, 64), "blue").save(os.path.join(self.dir, "pics", f))
+        _, out, _ = build(p, self.dir)
+        self.assertTrue(os.path.exists(os.path.join(out, "art-a_tnorm.png")))
+        self.assertFalse(os.path.exists(os.path.join(out, "art-b_tnorm.png")))    # belongs to a picture not used
+
     def test_props_stay_within_half_a_turn(self):
         """The game draws a prop the wrong way round when its angle is past pi: a finish arch stood sideways."""
         for name in ("sx", "mx"):
@@ -291,6 +553,14 @@ class Artwork(Base):
 
 
 class Packaging(unittest.TestCase):
+    def test_companions_travel_together(self):
+        from mxslib.build import family
+        self.assertEqual(family("trees/pine.jm"), family("trees/pine_lod1.50.jm"))
+        for f in ("dirt_norm.png", "dirt_tspec.png", "dirt.png.info", "Dirt_Spec.PNG"):
+            self.assertEqual(family("dirt.png"), family(f), f)
+        self.assertNotEqual(family("pine.jm"), family("pine.png"))
+        self.assertNotEqual(family("pine.png"), family("pine2.png"))
+
     def test_claude_and_codex_manifests_agree(self):
         def load(*parts):
             with open(os.path.join(ROOT, *parts), encoding="utf-8") as f:
@@ -300,7 +570,73 @@ class Packaging(unittest.TestCase):
             self.assertEqual(a[k], b[k], k)
 
 
+class FakeGame:
+    """Stands in for mx.exe and the clock: writes lastlog.txt as the game does, at the given seconds after it starts."""
+    def __init__(self, log, script, start):
+        self.log, self.script, self.t0, self.now, self.done, self.killed = log, script, start, start, 0, None
+
+    def __call__(self, args, cwd=None):          # subprocess.Popen
+        return self
+
+    def time(self):
+        return self.now
+
+    def sleep(self, s):
+        self.now += s
+        if self.now - self.t0 > 600:
+            raise AssertionError("loadtest was still waiting after 10 minutes")
+        while self.done < len(self.script) and self.script[self.done][0] <= self.now - self.t0 and self.killed is None:
+            at, line = self.script[self.done]
+            with open(self.log, "w" if self.done == 0 else "a", encoding="latin-1") as f:   # a new run starts a new log
+                f.write(f"[0:00:{at:05.2f}] {line}\n")
+            self.done += 1
+
+    def poll(self):
+        return None if self.killed is None else 1
+
+    def kill(self):
+        self.killed = self.now - self.t0
+
+    def wait(self, timeout=None):
+        return 1
+
+
 class Safety(Base):
+    def load_with(self, script, stale=False):
+        """game.loadtest against a FakeGame; `stale` leaves the log of an earlier run that did load."""
+        root, exe = os.path.join(self.dir, "game"), os.path.join(self.dir, "mx.exe")
+        os.makedirs(root)
+        open(exe, "w").close()
+        log = os.path.join(root, "lastlog.txt")
+        g = FakeGame(log, script, time.time())
+        if stale:
+            with open(log, "w") as f:
+                f.write("[0:00:09.00] Loading track script\n")
+            os.utime(log, (g.t0 - 3600, g.t0 - 3600))
+        with mock.patch.dict(os.environ, MXS_DIR=root, MXS_EXE=exe), mock.patch.object(game, "running", return_value=False), \
+                mock.patch.object(game, "time", g), mock.patch.object(game.subprocess, "Popen", g):
+            loaded, odd = game.loadtest("T")
+        return loaded, odd, g
+
+    def test_load_test_waits_for_a_heavy_track_to_finish_loading(self):
+        # Baker Timber's 5,900 props kept the game loading for 27 s; a fixed 25 s wait called that DID NOT LOAD
+        loaded, odd, g = self.load_with([(2, "Logfile opened"), (11, "Loading statues"), (27, "Loading track script")],
+                                        stale=True)
+        self.assertTrue(loaded)
+        self.assertEqual(odd, [])
+        self.assertGreaterEqual(g.killed, 27)        # kept open until it had loaded, whatever the old log said
+
+    def test_load_test_still_reports_trouble_logged_just_after_loading(self):
+        loaded, odd, g = self.load_with([(1, "Logfile opened"), (6, "Loading track script"),
+                                         (8, "Error: cannot open foo.png")])
+        self.assertTrue(loaded)
+        self.assertEqual(odd, ["[0:00:08.00] Error: cannot open foo.png"])
+
+    def test_load_test_gives_up_on_a_track_that_never_loads(self):
+        loaded, odd, g = self.load_with([(1, "Logfile opened"), (3, "Loading statues")])
+        self.assertFalse(loaded)
+        self.assertIsNotNone(g.killed)               # and closes the game it opened
+
     def fake(self, name, marked):
         p = os.path.join(self.dir, name)
         os.makedirs(p)
@@ -345,6 +681,36 @@ class Safety(Base):
             with self.assertRaises(SpecError):
                 game.loadtest("BakerSX")
             start.assert_not_called()
+
+    def test_an_archive_is_read_when_its_folder_only_holds_recorded_laps(self):
+        # the game keeps NAME/lastlap.mxdemo for a track that is only installed as NAME.saf
+        from mxslib.saf import source_dir
+        root = os.path.join(self.dir, "game")
+        folder = os.path.join(root, "T")
+        os.makedirs(folder)
+        with open(os.path.join(root, "T.saf"), "wb") as f:
+            f.write(b"3 T/desc\n-\nabc")
+        open(os.path.join(folder, "lastlap.mxdemo"), "w").close()
+        with mock.patch.dict(os.environ, MXS_DIR=root), mock.patch.object(tempfile, "tempdir", self.dir):
+            with open(os.path.join(source_dir("T"), "desc")) as f:
+                self.assertEqual(f.read(), "abc")
+            open(os.path.join(folder, "desc"), "w").close()     # a folder with a track in it still wins
+            self.assertEqual(source_dir("T"), folder)
+
+    def test_track_archives_unpack_safely(self):
+        from mxslib.saf import unpack
+        p = os.path.join(self.dir, "t.saf")
+        with open(p, "wb") as f:
+            f.write(b"5 t/a.txt\n3 t/b/c.txt\n-\nhellobye")
+        out = unpack(p, self.dir)
+        with open(os.path.join(out, "t", "b", "c.txt")) as f:
+            self.assertEqual(f.read(), "bye")
+        for name in (b"../evil.txt", b"t/../../evil.txt", b"t\\..\\..\\evil.txt", b"C:/evil.txt", b"/evil.txt"):
+            with open(p, "wb") as f:
+                f.write(b"4 " + name + b"\n-\nevil")
+            with self.assertRaises(SpecError, msg=name):
+                unpack(p, self.dir)
+        self.assertFalse(os.path.exists(os.path.join(os.path.dirname(self.dir), "evil.txt")))
 
     def test_whoop_slope(self):
         self.assertAlmostEqual(measure.whoop_face(1.75, 19), 16.1, 1)

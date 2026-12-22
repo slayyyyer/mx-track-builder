@@ -13,29 +13,34 @@ A track is one YAML file. The tool turns it into a complete folder the game can 
 python "${CLAUDE_PLUGIN_ROOT}/scripts/mxs.py" COMMAND ...
 ```
 
-Claude Code fills in `${CLAUDE_PLUGIN_ROOT}`. In Codex, or wherever it still shows as a variable, replace it with the full path of the folder two levels above the one holding this file. `examples/`, `references/` and `packs/` are in that folder too. It needs Python 3 with numpy, pillow and PyYAML. On Windows plain `python` is often a Store stub that does nothing; try `py -3`, then `%LOCALAPPDATA%\Python\bin\python.exe`.
+Claude Code fills in `${CLAUDE_PLUGIN_ROOT}`. In Codex, or wherever it still shows as a variable, replace it with the full path of the folder two levels above the one holding this file. `examples/`, `references/` and `packs/` are in that folder too. It needs Python 3 with numpy, scipy, pillow and PyYAML. On Windows plain `python` is often a Store stub that does nothing; try `py -3`, then `%LOCALAPPDATA%\Python\bin\python.exe`.
 
 | Command | What it does |
 |---|---|
 | `survey [text] [--limit N]` | Measures installed tracks, most recently ridden first |
 | `measure NAME...` | Lists one installed track's jumps and whoops |
-| `straights T.yaml` | Every straight's length and what is on it, before building |
+| `straights T.yaml` | Every straight's (or point's) length, turn and what is on it, before building. For a `line` it also counts hairpins, corners and straight against real tracks and names lanes too close; `--picture P.png` draws it in a second |
 | `build T.yaml` | Writes the folder and a picture beside the YAML, then checks it |
 | `check T.yaml` | Checks files, gate order, blocked lanes, slopes, whoops |
 | `install T.yaml` | Copies it into MX Simulator (refuses to replace a track it did not make) |
 | `verify T.yaml` | Confirms the installed copy matches the build |
-| `loadtest T.yaml` | Opens the track for 25 seconds, reads the game's log, closes it |
+| `loadtest T.yaml` | Opens the track until it has loaded (up to 2 minutes), reads the game's log, closes it |
+| `compare A B ...` | How unlike tracks ride, pair by pair; names of installed tracks or built track files |
 
 ## Steps
 
 1. **Look at what they ride.** Run `survey --limit 15`. Use it for the type, size and style when the request leaves them open.
-2. **Copy the nearest example** into the user's working folder under a new name: `examples/baker-sx.yaml` (supercross, square lanes), `examples/angled-sx.yaml` (supercross, slanted lanes and mixed corners) or `examples/outdoor.yaml`. Fields are in `references/track-file.md`.
-3. **Lay out the line first.** Set lanes or corners, start and finish. Give a new track its own shape: compare it with the pictures of the tracks this rider already has, and change at least three of these: lane direction, slant, corner mix (hairpin, square, bowl, gentle bend), which side starts, where the long lane goes. Moving the same jumps onto the same back-and-forth lanes reads as the same track. Run `straights` and read the lengths.
+2. **Copy the nearest example** into the user's working folder under a new name: `examples/baker-sx.yaml` (supercross, square lanes), `examples/angled-sx.yaml` (supercross, slanted lanes and mixed corners), `examples/outdoor.yaml` (outdoor, straights and corners) or `examples/flowing.yaml` (outdoor, a flowing `line` with its width, banking and height changing, on CJ Dustbowl scenery). Fields are in `references/track-file.md`.
+3. **Lay out the line first.** Set lanes or corners, start and finish. Give a new track its own shape: compare it with the pictures of the tracks this rider already has, and change at least three of these: lane direction, slant, corner mix (hairpin, square, bowl, gentle bend), which side starts, where the long lane goes. Moving the same jumps onto the same back-and-forth lanes reads as the same track. Outdoors, change the ground too (`hills` landforms, `dunes`, `raise`, `relief`) and the width, and put some jumps on bends; real outdoor tracks put about 60 percent of their jumps on a bend and have about one hairpin per 1,000 ft. A `line` with a radius only on its hairpins and real corners mixes those with sweepers and straights; see `references/track-file.md`. Bigger numbers on the same recipe still read as the same track. Run `straights` and read the lengths; for a `line`, try layouts with `straights T.yaml --picture P.png` before the full build.
 4. **Place features** by distance along each straight, using the preset shapes. Their sizes come from measured tracks; `references/sizes.md` has the ranges.
-5. **Build.** Fix every `PROBLEM` line in the YAML. Read the `note` lines and decide on each.
+5. **Build.** Fix every `PROBLEM` line in the YAML. Read the `note` lines and decide on each. Outdoors, `check` rides each double, triple, table, step-up and big single and says at what speeds it lands on its landing, against a rough guess of the speed a rider has there; "may come up short" means move it further from the corner before it or shorten the gap. Then run `compare` on the new track and the rider's other tracks: two real tracks are typically 0.53 apart, and under 0.3 reads as the same track.
 6. **Look at the picture** it names. Check the flow, the start merging into the lap, and that each straight has the obstacle you meant.
 7. **Install, verify, load-test** (below).
 8. **Report** lap length, what is on each straight, whose assets it borrows, and that only the rider can judge feel. Ask for one lap of feedback, then use the `tune-track` skill.
+
+## Improving a track the rider already has
+
+For a track this tool did not build, use `base` (outdoor; `references/track-file.md`): a new `line` on that track's own ground, among its trees, crowd and dirt, installed beside it under a new name. The original is never written to. Measure what is wrong with it first, keep the route and the landmarks the rider knows it by, and report the same measurements before and after.
 
 ## Custom artwork
 

@@ -2,19 +2,19 @@
 
 A plugin for Claude Code and Codex that makes MX Simulator tracks, supercross and outdoor. Ask for a track, ride it, say what felt wrong, and it gets changed.
 
-- **build-track** lays out a track from one short YAML file of straights, corners and jumps, then builds everything the game needs: terrain, dirt, gates, blocks or trees, and a picture from above.
+- **build-track** lays out a track from one short YAML file of straights, corners and jumps, or of points a flowing outdoor lap rounds, then builds everything the game needs: terrain, dirt, gates, blocks or trees, and a picture from above. It can also rebuild an outdoor track you already have: a new lap on its ground, among its scenery, beside the original.
 - **tune-track** turns feedback like "can't skim the whoops" into the right change.
-- **measure-tracks** reads jumps and whoops off the tracks you already have.
+- **measure-tracks** reads jumps and whoops off the tracks you already have, and `compare` says how much alike two tracks ride.
 
 Sizes come from measuring real tracks, and every build is checked for blocked lanes, missing files, steps in the ground and whoops too steep to skim.
 
 ## Needs
 
 - Windows with MX Simulator
-- Python 3 with `numpy`, `pillow` and `PyYAML`: `py -3 -m pip install numpy pillow PyYAML`
-- The installed track each type borrows its scenery from: `26BHFSXRd1Miami` (supercross) or `oakhill2025` (outdoor). You can [set up a different one](mx-track-builder/references/packs.md).
+- Python 3 with `numpy`, `scipy`, `pillow` and `PyYAML`: `py -3 -m pip install numpy scipy pillow PyYAML`
+- The installed track each type borrows its scenery from: `26BHFSXRd1Miami` (supercross), `oakhill2025` (outdoor), or `cj_dustbowl` with `oakhill2025` (the flowing example). You can [set up a different one](mx-track-builder/references/packs.md).
 
-No game assets are included. Built tracks point at models and textures in those installed tracks, so anyone riding yours needs them too. Ask their makers before releasing anything.
+No game assets are included. Built tracks point at models and textures in those installed tracks, so anyone riding yours needs them too, unless the track file says `own_assets: true`, which copies the ones it uses into the track. Either way they are someone else's work: ask their makers before releasing anything.
 
 ## Install
 

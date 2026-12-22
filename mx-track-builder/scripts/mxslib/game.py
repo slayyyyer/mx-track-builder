@@ -80,24 +80,36 @@ def exe():
     raise SpecError("mx.exe not found; set MXS_EXE to its full path")
 
 
-def loadtest(name, seconds=25):
-    """Opens the track for a moment and reads the game's log. Returns (loaded, worrying lines)."""
+def loadtest(name, seconds=120, settle=5):
+    """Opens the track, waits until the game's log says it has loaded (a track with thousands of props takes half a
+    minute) or `seconds` have gone by, keeps it open `settle` seconds more for anything logged straight after, then
+    closes it. Returns (loaded, worrying lines)."""
     if running():
         raise SpecError("MX Simulator is already open, so the load test was skipped. Leave that game alone")
     log = os.path.join(game_dir(), "lastlog.txt")
     t0 = time.time()
+
+    def read():                                      # this run's log so far; one left by an earlier run doesn't count
+        if not os.path.exists(log) or os.path.getmtime(log) < t0 - 2:
+            return None
+        with open(log, encoding="latin-1") as f:
+            return [l.strip() for l in f]
+
     p = subprocess.Popen([exe(), "--track", name, "--practice", "--nosound"], cwd=os.path.dirname(exe()))
     try:
-        time.sleep(seconds)
+        end = t0 + seconds
+        while time.time() < end and p.poll() is None:
+            time.sleep(1)
+            if any("Loading track script" in l for l in read() or ()):
+                end = min(end, time.time() + settle)
         alive = p.poll() is None
     finally:
         if p.poll() is None:
             p.kill()                                 # only the copy started here
             p.wait(10)
-    if not os.path.exists(log) or os.path.getmtime(log) < t0 - 2:
+    lines = read()
+    if lines is None:
         return False, ["the game wrote no log"]
-    with open(log, encoding="latin-1") as f:
-        lines = [l.strip() for l in f]
     words = ("error", "cannot", "can't", "could not", "missing", "fail", "bad ", "warning")
     odd = [l for l in lines if any(w in l.lower() for w in words) and "extension" not in l.lower()
            and not any(h in l for h in HARMLESS)]

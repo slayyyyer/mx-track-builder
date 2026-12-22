@@ -5,20 +5,24 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    import numpy, PIL, yaml  # noqa: E401,F401
+    import numpy, PIL, scipy, yaml  # noqa: E401,F401
 except ImportError as e:
-    sys.exit(f"Missing Python package: {e.name}. Install with: python -m pip install numpy pillow PyYAML")
+    sys.exit(f"Missing Python package: {e.name}. Install with: python -m pip install numpy pillow PyYAML scipy")
+import numpy as np  # noqa: E402
 
 from mxslib import game, measure  # noqa: E402
 from mxslib.build import build  # noqa: E402
-from mxslib.check import check  # noqa: E402
+from mxslib.check import check, close_pass, close_text  # noqa: E402
 from mxslib.layout import SpecError, Track, game_dir  # noqa: E402
 
 
 def folder(name):
+    if name.lower().endswith((".yaml", ".yml")):     # a track file: its built folder beside it
+        return os.path.join(os.path.dirname(os.path.abspath(name)), Track(name).name)
     if not os.path.basename(name) == name:
         return name
-    p = os.path.join(game_dir(), name)
+    from mxslib.saf import source_dir
+    p = source_dir(name)
     if not os.path.isdir(p):
         near = [os.path.basename(q) for _, q in measure.installed(name[:5])][:8]
         raise SpecError(f"no installed track called {name}" + (f"; close names: {', '.join(near)}" if near else ""))
@@ -44,12 +48,47 @@ def cmd_build(a):
     print(f"built {out}\nlap {r['lap']:,.0f} ft, {r['gates']} timing gates, {r['statues']} props, "
           f"{r['decals']} ground decals, heights {r['low']:.1f} to {r['high']:.1f} ft")
     print(f"picture {r['picture']}\nborrows from {t.pack['track']}. {t.pack['credit']}")
+    if t.base:
+        print(f"on the ground of {t.base.name}, which was only read")
     return show_check(a)
 
 
 def cmd_straights(a):
     t = Track(a.track)
     raw = {v: k for k, v in t.raw_to_leg.items()}
+    if t.curve:
+        c = t.curve
+        for i, leg in enumerate(t.legs):
+            ang, R = c.corner[i], c.radius[i]
+            if abs(ang) < 1 or not np.isfinite(R):
+                corner = "no corner"
+            else:
+                corner = f"corner {abs(ang):.0f} deg {'right' if ang > 0 else 'left'} at {R:.0f} ft radius"
+                if c.pts[i].get("radius") is None:
+                    corner += ", as wide as the points allow"
+                else:                                # the line is eased, so a set radius comes out a little tighter
+                    half = R * np.radians(abs(ang)) / 2
+                    k = np.abs(c.value(c.K, c.knots[i] + np.arange(-half, half + 1, 1.0))).max()
+                    corner += f" ({1 / k:.0f} ft once eased)"
+            hw = c.value(c.hw, leg.s0 + np.arange(0, leg.L, 5.0))
+            print(f"{i + 1:3} {leg.name}: {corner}, then {leg.L:.0f} ft to the next point's corner; "
+                  f"half width {hw.min():.0f} to {hw.max():.0f} ft")
+            for it in leg.items:
+                lip, _, h = it.crest()
+                print(f"        {it.at:6.0f} to {it.end:4.0f} ft  {it.name:15} {h:4.1f} ft tall, crest at {lip:.0f}")
+        print(f"lap {t.lap():,.0f} ft; finish {t.finish_at:.0f} ft after point {raw[t.finish_leg]}")
+        f, per, R = c.shape(), 1000 / c.lap, measure.CHARACTER
+        rng = lambda k: f"real tracks {R[k][1]:g} / {R[k][2]:g} / {R[k][3]:g}"
+        print(f"{f['hairpins']} hairpins, {f['hairpins'] * per:.1f} per 1,000 ft ({rng('hairpins')}); "
+              f"{f['tight']} corners of 90 deg or more, {f['tight'] * per:.1f} per 1,000 ft ({rng('tight')}); "
+              f"about {f['straight']:.2f} of the lap dead straight ({rng('straight')}), the longest {f['longest']:.0f} ft")
+        near = close_pass(t)
+        if near:
+            print("PROBLEM " + close_text(near))
+        if a.picture:
+            c.sketch(t, a.picture)
+            print(f"picture {a.picture}")
+        return
     for i, leg in enumerate(t.legs):
         tn = t.turns[i]
         print(f"   corner: {tn.sweep:.0f} deg, {tn.r:.0f} ft radius, {tn.berm:.1f} ft berm")
@@ -96,7 +135,8 @@ def main():
             c.add_argument("track", help="track file (.yaml)")
             c.add_argument("--out", help="folder to build in (default: beside the track file)")
         return c
-    add("straights", cmd_straights, "list every straight, its length and what is on it")
+    c = add("straights", cmd_straights, "list every straight, its length and what is on it")
+    c.add_argument("--picture", help="for a `line` lap: also draw it from above into this .png")
     add("build", cmd_build, "write the track folder and a picture, then check it")
     add("check", show_check, "check a built track")
     c = add("install", cmd_install, "copy a built track into MX Simulator")
@@ -104,7 +144,7 @@ def main():
     c.add_argument("--overwrite-edits", action="store_true", help="replace changes saved from the in-game editor")
     c.add_argument("--force", action="store_true", help="install even with problems")
     add("verify", cmd_verify, "compare the installed copy with the build")
-    add("loadtest", cmd_loadtest, "open the track briefly and read the game's log")
+    add("loadtest", cmd_loadtest, "open the track until it has loaded, then read the game's log")
     c = add("measure", lambda a: [measure.report(measure.measure(folder(n))) for n in a.names] and None,
             "measure installed tracks", track=False)
     c.add_argument("names", nargs="+")
@@ -113,6 +153,9 @@ def main():
     c.add_argument("--limit", type=int, help="only the most recently ridden")
     c = add("pieces", lambda a: measure.pieces(folder(a.name)), "list the models, decals and surfaces a track uses", track=False)
     c.add_argument("name")
+    c = add("compare", lambda a: measure.compare([folder(n) for n in a.names]) and None,
+            "how unlike installed tracks or built track files ride, pair by pair", track=False)
+    c.add_argument("names", nargs="+")
     a = p.parse_args()
     try:
         sys.exit(a.fn(a) or 0)

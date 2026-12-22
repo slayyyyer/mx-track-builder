@@ -10,6 +10,7 @@ Reads the player's own track folders. It never changes them. Run the tool as des
 - `measure NAME...` gives lap length, hills, every jump (rise, takeoff angle, way down, drop) and every run of whoops (count, spacing, peak to gap, slope) along the racing line.
 - `survey [text] [--limit N]` gives one line per track, most recently ridden first, then percentiles. Use `--limit` first; hundreds of tracks take minutes.
 - `pieces NAME` lists models, decals and surfaces, and marks files that are missing.
+- `compare A B ...` sets tracks side by side: how much of the lap is straight, bends and corners, hairpins and corners of 90 deg or more, how often it changes direction, climbing, side slope, how many jumps, how big, and how many sit on bends, each against how 46 real outdoor tracks spread. Then it scores each pair: two real tracks are typically 0.53 apart, under 0.29 is alike, over 0.96 very different. Names can be installed tracks or built track files.
 
 Reading the numbers:
 
@@ -19,4 +20,4 @@ Reading the numbers:
 
 To copy an obstacle the user likes, measure it, then enter its height, angles and spacing as a feature in their track file. Copying a track's terrain or models is different: that is someone else's work, so ask the user whether they have permission.
 
-Tracks inside `.saf` archives are not read. Say so if the one they want is missing.
+Tracks that come only as `.saf` archives are unpacked once into the temp folder and read from there.

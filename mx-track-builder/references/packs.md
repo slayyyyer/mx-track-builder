@@ -1,11 +1,12 @@
 # Asset packs
 
-A pack profile maps roles ("block", "tree", "finish") to files in one installed track. Nothing is copied except small settings files, so the source track must stay installed.
+A pack profile maps roles ("block", "tree", "finish") to files in an installed track. The track refers to those files where they are, so the source must stay installed, unless the track file sets `own_assets: true`: then every borrowed file is copied into the track's folder, with the files the game finds beside it by name (a model's `_lod` distance versions, a picture's `_norm`, `_spec`, `_tnorm` and `_tspec` maps, and `.info` settings). A source can be a folder or a `NAME.saf` archive; an archive is unpacked once into the temp folder and read from there.
 
 | Profile | Type | Source |
 |---|---|---|
 | `miami-sx` | sx | `26BHFSXRd1Miami`, by Seth Crotty |
 | `oakhill-mx` | mx | `oakhill2025` |
+| `cj-dustbowl` | mx | Plants, tires, ground and sky from `cj_dustbowl` (CJ: Dustbowl); gates, banners, bales and paddock from `oakhill2025` |
 
 ## Making one
 
@@ -21,6 +22,10 @@ Profile notes:
 - `finish_turn` is added to the riding direction to rotate the finish model, in radians. Work it out from the source: its finish statue's rotation minus `atan2(dx, dz)` of the last `firstlap` gate. An arch or banner left at 0 usually stands sideways. `finish_side` (sx) is how far beside the lane the finish structure stands.
 - `floor` (sx) is the rectangle `[x0, z0, x1, z1]` of stadium floor to cover in dirt. Supercross stadiums have a fixed place on the map, so lanes must fit inside it.
 - `tileinfo_fixes` are `[pattern, replacement]` pairs for textures the source itself is missing.
+- A path that starts with `@other_track/` borrows that file from a second installed track.
+- A role made of several models, as plants often are, is `{"models": ["hms-model-15", ...], "parts": [["-0.jm", "skin-a.png"], ["-1.jm", "skin-b.png"]], "y": [0, ...], "shape": ".shp"}`: each placement picks one of `models` and stands every part of it, each with its own texture. `y` lifts each model (from the source's statues), `shape` is the suffix of the first part's collision file.
+- `decals` may list several pictures each for `lane`, `edge` and `off` (patches beside the track). With `"tint": true` the build recolours copies of them to the track's `dirt` and `dry_grass`, keeping their bump and shine maps, so one pack fits tracks of different colours. `tiles` `lane` and `edge` give the lane and its edges their own surface.
+- `dirt_colour`, `grass` and `dry_grass` are the colours a track gets when its file sets none. Leave out `gate` to use the game's own start gate.
 
 ## Game facts
 

@@ -6,6 +6,7 @@ import re
 import shutil
 
 import numpy as np
+from scipy.ndimage import maximum_filter1d
 from PIL import Image, ImageDraw
 
 from . import dress, terrain
@@ -33,6 +34,20 @@ def checkpoints(t):
             first.append(add(*st.world(st.length * f, m), st.ux, st.uz, w + 6))
     link = [add(*c) for c in t.link_checkpoints or []]
     lap, after = [], []
+    if t.curve:                                      # a flowing lap: gates square to the line, about every 85 ft
+        c, fin = t.curve, t.legs[t.finish_leg].s0 + t.finish_at
+        gate = lambda s: add(*c.at(s), *c.dir(s), c.value(c.hw, s) + 8)
+        # and closer in tight corners, 1.5 times the radius, so a line drawn through them (as `compare` and
+        # `measure` do) keeps to the lap round hairpins instead of cutting across them
+        s = np.arange(0, c.lap, 1.0)
+        k = maximum_filter1d(np.abs(c.value(c.K, s)), 41, mode="wrap")
+        at = np.r_[s, c.lap]
+        cum = np.r_[0, np.cumsum(1 / np.clip(1.5 / np.maximum(k, 1e-9), 30, 85))]   # gates so far
+        n = lambda q: np.interp(q, at, cum)
+        where = lambda a, b, m: np.interp(np.linspace(n(a), n(b), m + 1)[1:], cum, at)
+        lap = [gate(q) for q in where(0, fin, max(2, int(round(n(fin) - n(0)))))]
+        after = [gate(q) for q in where(fin, c.lap, max(1, int(round(n(c.lap) - n(fin)))))]
+        return cps, first + lap, link + after + lap
     for i, leg in enumerate(t.legs):
         tn, prev = t.turns[i], t.legs[i - 1]
         into = lap if i <= t.finish_leg else after
@@ -62,12 +77,16 @@ def checkpoints(t):
 def timing(t, cps, first, normal):
     st, P = t.start, t.pack
     rot = math.atan2(-st.ux, -st.uz)
-    tex = t.art.ref(t.art.skins["gate"][0]) if "gate" in t.art.skins else f"@{P['track']}/{P['gate']['texture']}"
-    g = f"@{P['track']}/{P['gate']['model']} {tex} @startgate.shp"
+    ref = lambda p: p if p.startswith("@") else f"@{P['track']}/{p}"
+    if "gate" in P:
+        tex = t.art.ref(t.art.skins["gate"][0]) if "gate" in t.art.skins else ref(P["gate"]["texture"])
+        g = f" {ref(P['gate']['model'])} {tex} @startgate.shp"
+    else:                                            # the game's own gate
+        g = ""
     out = ["startinggate:"]
     for i in range(st.gates):
         x, z = st.world(0, st.gate_lat(i))
-        out.append(f"[{x:.6f} 0.000000 {z:.6f}] {rot:.6f} {g}")
+        out.append(f"[{x:.6f} 0.000000 {z:.6f}] {rot:.6f}{g}")
     out.append("checkpoints:")
     out += [f"{s:.6f} [{x:.6f} 0.000000 {z:.6f}] [{dx:.6f} 0.000000 {dz:.6f}]" for s, x, z, dx, dz in cps]
     out += ["firstlap:", " ".join(map(str, first)) + " ", "normallap:", " ".join(map(str, normal)) + " "]
@@ -155,8 +174,9 @@ def preview(t, H, path):
         a = min(9, leg.L / 8)
         for f in (.12, .88):
             x, z = leg.at(leg.L * f)
-            d.polygon([q(x + leg.ux * a, z + leg.uz * a), q(x - leg.uz * a * .7, z + leg.ux * a * .7),
-                       q(x + leg.uz * a * .7, z - leg.ux * a * .7)], fill=(255, 210, 60))
+            ux, uz = leg.dir(leg.L * f)
+            d.polygon([q(x + ux * a, z + uz * a), q(x - uz * a * .7, z + ux * a * .7),
+                       q(x + uz * a * .7, z - ux * a * .7)], fill=(255, 210, 60))
         label(*leg.at(leg.L / 2, 0 if t.kind == "sx" else t.half + 24), f"{raw[k]} {leg.name}"[:30])
     label(*st.world(0, 0), "Gate")
     leg = t.legs[t.finish_leg]
@@ -164,23 +184,49 @@ def preview(t, H, path):
     im.save(path)
 
 
+COMPANION = re.compile(r"(.+?)(_lod[\d.]+|_t?norm|_t?spec)?(-repeat)?\.(jm|png|ppm|seq|jpg|tga|bmp)(\.info)?$", re.I)
+
+
+def family(p):
+    """Files the game finds beside a model or picture by name: a model's distance versions (_lod), a picture's
+    bump and shine maps (_norm, _spec, _tnorm, _tspec) and settings (.info)."""
+    m = COMPANION.match(p)
+    return m and (m[1].lower(), (m[3] or "").lower(), m[4].lower() == "jm")
+
+
 def own_assets(t, out):
-    """Copy every file the track borrows from the source track into its own folder, flat, as own-<path>,
-    and point the references there, so the track no longer needs the source installed."""
-    src, idx = t.pack["track"], {}
-    for root, _, fs in os.walk(t.src):
-        for f in fs:
-            p = os.path.relpath(os.path.join(root, f), t.src).replace(os.sep, "/")
-            idx[p.lower()] = p
-    used = {}
+    """Copy every file the track borrows from other tracks into its own folder, flat, as own-<path> (from the
+    pack's source) or own-<track>-<path> (from any other), together with its companions, and point the
+    references there, so the track no longer needs the other tracks installed."""
+    from .saf import source_dir
+    main, idx, used = t.pack["track"].lower(), {}, {}
+
+    def index(src):
+        if src not in idx:
+            folder, files, fam = t.src if src == main else source_dir(src), {}, {}
+            for root, _, fs in os.walk(folder):
+                for f in fs:
+                    p = os.path.relpath(os.path.join(root, f), folder).replace(os.sep, "/")
+                    files[p.lower()] = p
+                    fam.setdefault(family(p), []).append(p)
+            idx[src] = folder, files, fam
+        return idx[src]
 
     def mine(m):
-        p = idx.get(m[1].lower())                    # the game ignores capitals; the copies keep the source's
+        src = m[1].lower()
+        if src == t.name.lower():
+            return m[0]
+        folder, files, fam = index(src)
+        p = files.get(m[2].lower())                  # the game ignores capitals; the copies keep the source's
         if p is None:
-            raise SpecError(f"{src} has no {m[1]}")
-        used["own-" + p.replace("/", "-")] = p
-        return f"@{t.name}/own-{p.replace('/', '-')}"
-    pat = re.compile("@" + re.escape(src) + r"/([^\s\"\]]+)", re.I)
+            if src == main:
+                raise SpecError(f"{m[1]} has no {m[2]}")
+            return m[0]                              # not there to copy: leave it as it was
+        name = lambda q: "own-" + ("" if src == main else src + "-") + q.replace("/", "-")
+        for q in [p] + (fam.get(family(p), []) if family(p) else []):
+            used[name(q)] = os.path.join(folder, q)
+        return f"@{t.name}/{name(p)}"
+    pat = re.compile(r"@([^/\s\"\]@]+)/([^\s\"\]]+)")
     for f in os.listdir(out):
         p = os.path.join(out, f)
         if not os.path.isfile(p) or f.startswith(("art-", "own-")) or f.endswith((".png", ".ppm", ".jm", ".shp", ".json")) \
@@ -196,7 +242,7 @@ def own_assets(t, out):
         if f.startswith("own-") and f not in used:
             os.remove(os.path.join(out, f))
     for f, p in used.items():
-        shutil.copyfile(os.path.join(t.src, p), os.path.join(out, f))
+        shutil.copyfile(p, os.path.join(out, f))
     return used
 
 
@@ -214,8 +260,10 @@ def build(spec, outdir):
         with open(os.path.join(out, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
     write(MARK, json.dumps({"made_by": "mx-track-builder", "type": t.kind, "borrows_from": t.pack["track"],
-                            "credit": t.pack["credit"], "source": os.path.basename(t.file)}, indent=1))
+                            "credit": t.pack["credit"], "source": os.path.basename(t.file),
+                            **({"reworked_from": t.base.name} if t.base else {})}, indent=1))
     H, D = terrain.build(t)
+    t.D = D
     lo, hi = (-3.0 if t.wear else -1.0, 12.0) if t.kind == "sx" else (math.floor(H.min()) - 1.0, math.ceil(H.max()) + 1.0)
     if H.min() <= lo or H.max() >= hi:
         raise SpecError(f"heights {H.min():.1f} to {H.max():.1f} ft do not fit the {lo:g} to {hi:g} ft range")
@@ -228,13 +276,20 @@ def build(spec, outdir):
     st = (dress.sx_statues(t) if sx else dress.mx_statues(t)) + t.art.statues()
     dc = (dress.sx_decals(t) if sx else dress.mx_decals(t)) + dress.paint_decals(t)
     t.art.copy(out)
+    if not sx:
+        dress.write_tints(t, out)
     write("statues", "\n".join(st) + "\n")
     write("decals", "\n".join(dc) + "\n")
     if sx:
         write("edinfo", edinfo(t))
     else:
         dress.ground_image(t, D).save(os.path.join(out, "ground.png"))
-        write("billboards", "")
+        lane = os.path.join(out, "lane.png")
+        if t.base and t.base.decals:
+            dress.ground_image(t, D, 2048, lane_only=True).save(lane)
+        elif os.path.exists(lane):                   # left by a build that kept ground pictures
+            os.remove(lane)
+        write("billboards", "".join(l + "\n" for l in dress.clear_of_lap(t, t.base.billboards)) if t.base else "")
     dress.tilemap(t).tofile(os.path.join(out, "tilemap"))
     shading(t, H, out)
     minimap(t, out)

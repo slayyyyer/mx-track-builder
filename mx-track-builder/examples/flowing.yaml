@@ -1,0 +1,97 @@
+# Flowing outdoor example: a lap that runs from point to point and rounds each one, so it mixes hairpins,
+# sweepers and straights, with the width, berms, banking and height changing along it and jumps on the bends.
+# Scenery from CJ: Dustbowl.
+name: FlowTest
+title: "!Flow Test MX"
+type: mx
+pack: cj-dustbowl
+settings: {res: 10, scale: 0.6}      # a 1,229 ft map
+seed: 77
+wear: {bumps: 1, ruts: 1}
+
+ground:
+  relief: 14
+  grade_smoothing: 35
+  raise: 2.5                         # the lane stands this far above the ground beside it
+  dirt: "#9a7650"
+  hills:
+    - {xz: [930, 300], height: 34, width: 420, flat: 0.55}           # a mesa: level top, steep sides
+    - {path: [[150, 420], [420, 260]], height: 16, width: 220}        # a ridge
+    - {xz: [520, 760], height: -10, width: 300}                       # a hollow
+  dunes: {height: 3, every: 120, turn: 35}
+
+# The lap runs from point to point and rounds each one. `radius` makes a corner that tight and leaves
+# straights either side; without one a corner sweeps as wide as the points around it allow. A hairpin is
+# one point where the lap doubles back, with a small radius. `at` in a point's features is feet after the
+# middle of its corner; a feature may carry on past the next point, so jumps can sit on bends.
+line:
+  - {name: Holeshot, xz: [520, 1085], radius: 120, half: 24}
+  - {name: First turn, xz: [1080, 1080], radius: 45, berm: 6}
+  - name: East bend
+    xz: [1100, 860]
+    half: 20
+    features:
+      - {shape: table, at: 10}
+  - name: East climb
+    xz: [1060, 640]
+    features:
+      - {shape: triple, at: 40, gap: 112}            # on a long bend: jumps don't need a straight
+  - {name: Top hairpin, xz: [1100, 160], radius: 30, half: 17}   # one point where the lap doubles back
+  - name: Descent
+    xz: [1000, 420]
+    features:
+      - {shape: double, at: 30, gap: 72}
+  - name: Mesa sweeper
+    xz: [900, 620]
+    bank: 8                                            # leans into the bend
+    features:
+      - {rhythm: [single, single, single], at: 40, gap: 8}
+  - name: Back sweeper
+    xz: [620, 560]
+    features:
+      - {whoops: 6, at: 15, height: 2.0, spacing: 26}
+  - {name: Middle hairpin, xz: [380, 590], radius: 30}   # two points 60 ft apart: a 180
+  - {name: Middle hairpin exit, xz: [380, 530], radius: 30}
+  - name: Kink
+    xz: [560, 480]
+    features:
+      - {shape: double, at: 20, gap: 70}
+  - name: North bend
+    xz: [700, 380]
+    features:
+      - {shape: stepup, at: 10}
+  - {name: Top hairpin two, xz: [700, 140], radius: 30}
+  - {name: Top hairpin two exit, xz: [640, 140], radius: 30}
+  - {name: Ridge, xz: [560, 330], lift: 4}            # the bed stands 4 ft up here
+  - {name: Ridge bend, xz: [350, 280]}
+  - name: Ridge run
+    xz: [150, 300]
+    radius: 40
+    bank: -5                                           # off-camber
+    features:
+      - {shape: roller, at: 60, count: 3, every: 36}
+  - name: Finish bend
+    xz: [110, 600]
+    features:
+      - {shape: double, at: 60, gap: 72}
+  - name: Finish run
+    xz: [200, 850]
+    half: 22
+    features:
+      - {shape: table, at: 120}
+
+start:
+  path: [[110, 1100, 84], [330, 1095, 45], [640, 1086, 26]]
+  open_from: 120
+
+finish: {straight: 19, at: 142}
+
+dress:
+  edge: {prop: tire, every: 20}
+  inside: {prop: tire_up, every: 10}
+  plants:
+    - {prop: pine, count: 60, gap: [45, 1000], apart: 26, clump: 0.6}
+    - {prop: deadtree, count: 25, gap: [40, 1000], apart: 30}
+    - {prop: gorse, count: 220, gap: [14, 160], apart: 7, clump: 0.4}
+    - {prop: deadbush, count: 200, gap: [10, 120], apart: 6}
+    - {prop: juniper, count: 60, gap: [20, 300], apart: 10, within: [930, 300, 220]}

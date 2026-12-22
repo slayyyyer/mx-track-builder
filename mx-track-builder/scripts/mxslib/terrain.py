@@ -1,8 +1,10 @@
 """Heights: natural ground (outdoor), graded track bed, obstacles and berms."""
+import math
+
 import numpy as np
 from PIL import Image
 
-from .shapes import profile, smooth
+from .shapes import SpecError, profile, smooth
 
 BERM_R = np.array([0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36]) - 0.0
 BERM_H = np.array([0, .02, .05, .13, .27, .46, .74, 1, .97, .83, .67, .53, .37, .24, .13, .07, .04, .01, 0])
@@ -39,6 +41,8 @@ def obstacles(t, berms=True):
     else:
         flat, foot = t.half, t.edge
     reach = 1.0 if t.kind == "sx" else 1.15
+    if t.curve:
+        return flow_obstacles(t, H, berms, skew, sag, spread, reach)
     for leg in t.legs:
         m = foot + 4 + leg.bleed
         w, X, Z = window(t, min(leg.a[0], leg.b[0]) - m, max(leg.a[0], leg.b[0]) + m,
@@ -55,6 +59,40 @@ def obstacles(t, berms=True):
         m = tn.r + 2 + 36 * reach + 2
         w, X, Z = window(t, tn.cx - m, tn.cx + m, tn.cz - m, tn.cz + m)
         H[w] = np.maximum(H[w], berm(tn, X, Z, reach))
+    return H
+
+
+def flow_patch(t, s0, s1, reach):
+    """The map around the lap from s0 to s1 ft: slices, which pixels are within reach of it, and for those,
+    feet along the lap and feet to the side (positive toward the side a straight's `side` counts)."""
+    c = t.curve
+    s = np.linspace(s0, s1, max(2, int(math.ceil((s1 - s0) / 3.0)) + 1))
+    x, z = c.at(s)
+    w, X, Z = window(t, x.min() - reach, x.max() + reach, z.min() - reach, z.max() + reach)
+    D, S = distance_field(t, np.c_[x, z], reach, w)
+    near = D < reach
+    q, l = c.project(X[near], Z[near], s0 + S[near].astype(float) * (s[1] - s[0]))
+    q = s0 + (q - s0 + c.lap / 2) % c.lap - c.lap / 2      # keep q counting on from s0 across the lap's end
+    return w, near, q, l
+
+
+def flow_obstacles(t, H, berms, skew, sag, spread, reach):
+    """Jumps and berms of a flowing lap, one stretch at a time so a lane never cuts into the one beside it."""
+    c = t.curve
+    for g in c.groups():
+        s0, s1 = g[0].at - 6, max(i.end for i in g) + 6
+        far = float(c.value(c.hw, np.linspace(s0, s1, 25)).max()) + 22
+        w, near, q, l = flow_patch(t, s0, s1, far)
+        hw = c.value(c.hw, q)
+        a = np.abs(l) + 2.5 * spread[w][near]
+        side = np.where(a < hw + 20, 1 - smooth((a - hw - 1) / 19), 0)
+        h = H[w]
+        h[near] = np.maximum(h[near], profile(g, q + 3.0 * skew[w][near]) * (1 + 0.07 * sag[w][near]) * side)
+    for b0, b1 in c.bends(c.berm) if berms else ():
+        w, near, q, l = flow_patch(t, b0, b1, float(c.hw.max()) + 27)
+        hw, out = c.value(c.hw, q), -l * np.sign(c.value(c.K, q))   # feet toward the outside of the bend
+        h = H[w]
+        h[near] = np.maximum(h[near], c.value(c.berm, q) * np.interp(out - (hw - 17.1), BERM_R * reach, BERM_H, left=0, right=0))
     return H
 
 
@@ -80,14 +118,58 @@ def noise(seed, n, cells):
 
 def natural(t):
     g = t.ground
-    relief, n = float(g.get("relief", 30)), 513
+    relief, n = float(g.get("relief", 0 if t.base else 30)), 513
     f = sum(w * noise(t.seed + k, n, c) for k, (c, w) in enumerate(((3, 1.0), (6, .45), (13, .16), (29, .05))))
     f = (f - f.min()) / (f.max() - f.min()) * relief
     x = np.linspace(0, t.world, n)
     X, Z = np.meshgrid(x, x)
-    for hx, hz, hh, width in g.get("hills") or []:
+    for k, h in enumerate(g.get("hills") or []):
+        if isinstance(h, dict):
+            f = f + form(t, h, X, Z, k)
+            continue
+        hx, hz, hh, width = h
         f = f + hh * np.exp(-((X - hx) ** 2 + (Z - hz) ** 2) / (2 * (width / 4) ** 2))
-    return upsample(f, t.n)
+    if g.get("dunes"):
+        f = f + dunes(t, g["dunes"], X, Z)
+    return upsample(f, t.n) + (t.base.ground(t) if t.base else 0)
+
+
+FORM = {"xz", "path", "height", "width", "flat", "ragged"}
+
+
+def form(t, h, X, Z, k):
+    """A hill, hollow, ridge, gully, mesa or bench: `xz` for a round one, `path` for one that runs along a line.
+    `flat` is the share of it that is level on top, so its sides get steeper; `ragged` wobbles its outline, ft."""
+    bad = set(h) - FORM
+    if bad or "height" not in h or "width" not in h or ("xz" in h) == ("path" in h):
+        raise SpecError("a hill written out takes height, width and either xz or path; flat and ragged are optional"
+                        + (f", not {sorted(bad)}" if bad else ""))
+    pts = np.array([h["xz"]] if "xz" in h else h["path"], float).reshape(-1, 2)
+    d = np.hypot(X - pts[0, 0], Z - pts[0, 1])
+    for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+        L2 = max((bx - ax) ** 2 + (bz - az) ** 2, 1e-9)
+        q = np.clip(((X - ax) * (bx - ax) + (Z - az) * (bz - az)) / L2, 0, 1)
+        d = np.minimum(d, np.hypot(X - ax - q * (bx - ax), Z - az - q * (bz - az)))
+    w, flat = float(h["width"]), float(h.get("flat", 0))
+    if w <= 0 or not 0 <= flat < 1:
+        raise SpecError("a hill's width must be above 0 and flat from 0 to just under 1")
+    d = d + float(h.get("ragged", 0.05 * w)) * noise(t.seed + 300 + k, X.shape[0], max(4, int(t.world / max(w, 60) * 3)))
+    r = w / 2
+    v = 1 - smooth((d - flat * r) / (r * (1 - flat))) if flat else np.exp(-d ** 2 / (2 * (w / 4) ** 2))
+    return float(h["height"]) * v
+
+
+def dunes(t, d, X, Z):
+    """Rows of rounded dunes `every` ft apart, `turn` degrees from running north to south, gentle on one side."""
+    bad = set(d) - {"height", "every", "turn"}
+    if bad:
+        raise SpecError(f"dunes take height, every and turn, not {sorted(bad)}")
+    h, every, turn = float(d.get("height", 4)), float(d.get("every", 110)), math.radians(float(d.get("turn", 0)))
+    u = X * math.cos(turn) + Z * math.sin(turn)
+    n = X.shape[0]
+    ph = 2 * np.pi * (u + noise(t.seed + 400, n, max(3, int(t.world / every / 2))) * every * 0.35) / every
+    wave = 0.5 + 0.42 * (np.sin(ph) + 0.22 * np.sin(2 * ph + 1))
+    return h * wave * (0.6 + 0.4 * noise(t.seed + 401, n, 5))
 
 
 def sample(H, scale, x, z):
@@ -99,16 +181,20 @@ def sample(H, scale, x, z):
             + H[a, b + 1] * (1 - u) * v + H[a + 1, b + 1] * u * v)
 
 
-def distance_field(t, pts, reach):
-    """For every pixel near the line: distance to it, and how far along it (point index)."""
-    D = np.full((t.n, t.n), 1e6, np.float32)
-    S = np.zeros((t.n, t.n), np.float32)
+def distance_field(t, pts, reach, area=None):
+    """For every pixel near the line: distance to it, and how far along it (point index). With `area`
+    (slices from `window`) only that part of the map, which must hold the line and its reach."""
+    (i0, j0) = (area[0].start, area[1].start) if area else (0, 0)
+    shape = (area[0].stop - i0, area[1].stop - j0) if area else (t.n, t.n)
+    D = np.full(shape, 1e6, np.float32)
+    S = np.zeros(shape, np.float32)
     for k in range(len(pts) - 1):
         (ax, az), (bx, bz) = pts[k], pts[k + 1]
         L2 = (bx - ax) ** 2 + (bz - az) ** 2
         if L2 < 1e-9:
             continue
         w, X, Z = window(t, min(ax, bx) - reach, max(ax, bx) + reach, min(az, bz) - reach, max(az, bz) + reach)
+        w = (slice(w[0].start - i0, w[0].stop - i0), slice(w[1].start - j0, w[1].stop - j0))
         q = np.clip(((X - ax) * (bx - ax) + (Z - az) * (bz - az)) / L2, 0, 1)
         d = np.hypot(X - ax - q * (bx - ax), Z - az - q * (bz - az))
         m = d < D[w]
@@ -134,8 +220,13 @@ def outdoor_ground(t):
     q = np.linspace(0, s[-1], int(s[-1] / step))     # even spacing, or the bed steps where lines meet arcs
     p = np.c_[np.interp(q, s, p[:, 0]), np.interp(q, s, p[:, 1])]
     bed = ring_smooth(sample(B, t.scale, p[:-1, 0], p[:-1, 1]), float(t.ground.get("grade_smoothing", 60)) / step)
-    bed = np.r_[bed, bed[:1]]
-    D, S = distance_field(t, p, 75)
+    c = t.curve
+    if c:                                            # a line can lift or sink the bed from point to point
+        bed = bed + c.value(c.lift, q[:-1])
+    bed = np.r_[bed, bed[:1]] + float(t.ground.get("raise", 0))
+    D, S = distance_field(t, p, float(c.hw.max()) + 56 if c else 75)
+    if c:
+        D, bank, S = flow_lane(t, D, S, q[1] - q[0])
     lap_h = np.interp(S, np.arange(len(bed)), bed)
     cam = float(t.ground.get("camber", 0))
     tilt = 0
@@ -143,6 +234,8 @@ def outdoor_ground(t):
         raw = np.r_[sample(B, t.scale, p[:-1, 0], p[:-1, 1]), 0]
         raw[-1] = raw[0]
         tilt = cam * (B - np.interp(S, np.arange(len(raw)), raw))
+    if c:
+        tilt = tilt + bank
     st = t.start
     end = st.world(st.length, st.lat[-1])
     # height along the start: an even slope off the gate, then level with the lap where they run together
@@ -170,23 +263,61 @@ def outdoor_ground(t):
     ws = 1 - smooth(away / 50)
     G = B.copy()
     G[w] = B[w] * (1 - ws) + np.interp(q, qq, run) * ws
-    if cam:                                          # the start stays level from side to side
+    if cam or c:                                     # the start stays level from side to side
         flat = np.zeros_like(B)
         flat[w] = ws
         tilt = tilt * (1 - flat)
+    L = lap_h + tilt
+    if c:
+        L = extend(t, L, D)
     wl = 1 - smooth((D - (t.edge + 2)) / 42)
-    G = G * (1 - wl) + (lap_h + tilt) * wl
+    G = G * (1 - wl) + L * wl
     soft = smooth((D - (t.edge + 2)) / 25)           # rounds the crease on the inside of tight corners
     return G * (1 - soft) + blur(G, 4 / t.scale) * soft, D
+
+
+def flow_lane(t, D, S, dq):
+    """For a line: distance to the lane as if it were the standard width (so edges, grass and props follow
+    a lane that widens and narrows), and the lean of banked bends. S is in steps of dq ft."""
+    c = t.curve
+    De, tilt, S2 = np.full(D.shape, 1e6), np.zeros(D.shape), S.astype(float)
+    for r in range(0, t.n, 512):                     # in blocks, to keep memory down
+        d, sq = D[r:r + 512], S[r:r + 512]
+        m = d < 1e5
+        if not m.any():
+            continue
+        i, j = np.nonzero(m)
+        q, l = c.project(j * t.scale, (i + r) * t.scale, sq[m].astype(float) * dq)
+        hw = c.value(c.hw, q)
+        De[r:r + 512][m] = d[m] - hw + t.half
+        tilt[r:r + 512][m] = -np.tan(c.value(c.bank, q)) * np.clip(l, -(hw + 4), hw + 4)
+        S2[r:r + 512][m] = q / dq
+    return De, tilt, S2
+
+
+def extend(t, L, D):
+    """Lane heights carried smoothly out from the lane, so two lanes that pass close at different heights
+    meet in a slope instead of a step."""
+    from scipy import ndimage
+    k = 4
+    hold = D < t.half + 4
+    a = ndimage.gaussian_filter(np.where(hold, L, 0)[::k, ::k].astype(np.float32), 12 / (t.scale * k))
+    b = ndimage.gaussian_filter(hold[::k, ::k].astype(np.float32), 12 / (t.scale * k))
+    E = upsample(a / np.maximum(b, 1e-3), t.n)
+    weight = upsample(smooth(b / 0.05), t.n) * smooth((D - t.half - 4) / 6)
+    return L + (E - L) * weight
 
 
 def wear(t):
     """Braking bumps before corners, acceleration chop after them and ruts through them, laid along the
     racing line and kept off jumps and whoops. Bumps follow wear measured on hand-made tracks: about 7 ft
     long and 0.3 to 0.7 ft tall at uneven spacing. Ruts are 2 or 3 per corner, U-shaped, about 5 ft wide and
-    0.35 to 0.9 ft deep (a rider smoothed deeper ones back to this), opening as a wide shallow funnel. Strengths come from the track file's `wear` (1 is normal)."""
+    0.35 to 0.9 ft deep (a rider smoothed deeper ones back to this), opening as a wide shallow funnel. Strengths come from the track file's `wear` (1 is normal).
+    `soft_inside` (0 to 1) eases each rut's wall on the corner's inside out over up to twice the width and takes the raised
+    lip off that side, at the same depth: a rider found that edge caught the bike. At 0 the ruts are exactly as before."""
     from scipy import ndimage
     bumps, ruts = float(t.wear.get("bumps", 1)), float(t.wear.get("ruts", 1))
+    soft = float(t.wear.get("soft_inside", 0))
     rng = np.random.default_rng(t.seed + 90)
     p = t.path(1.0)
     n = len(p)
@@ -196,7 +327,7 @@ def wear(t):
     k = np.hanning(15)
     k /= k.sum()
     K = np.c_[*(np.convolve(np.pad(c, 7, "wrap"), k, "valid") for c in ((np.roll(T, -1, 0) - np.roll(T, 1, 0)) / 2).T)]
-    corner = np.hypot(*K.T) > 1 / 300
+    corner = np.hypot(*K.T) > (1 / 130 if t.curve else 1 / 300)   # a flowing lap bends almost everywhere
     if not corner.any():
         return np.zeros((t.n, t.n))
     i = np.arange(n)
@@ -210,7 +341,8 @@ def wear(t):
     after = (i - prev_end) % n                       # since the last one
     walk = lambda scale, size: np.interp(i / scale, np.arange(n // scale + 3), rng.normal(0, size, int(n // scale) + 3))
     W = np.zeros((t.n, t.n))
-    half = t.half
+    hw = t.half_along(n, 1.0)                        # half width at each foot of the line
+    half = float(hw.max()) if t.curve else t.half
 
     def blob(x, z, ax, az, h, la, lc):
         """A rounded bump: la ft along (ax, az), lc ft across."""
@@ -228,9 +360,9 @@ def wear(t):
     for idx, height, along, across, gap, ramp in zones:
         if not len(idx) or bumps == 0:
             continue
-        count = int(len(idx) * 2 * half * 0.8 / (gap * 7.0))
+        count = int(len(idx) * 2 * (float(hw[idx].mean()) if t.curve else half) * 0.8 / (gap * 7.0))
         js = rng.choice(idx, count)
-        lats = rng.uniform(-0.8, 0.8, count) * half
+        lats = rng.uniform(-0.8, 0.8, count) * (hw[js] if t.curve else half)
         placed = []
         for j, l in zip(js, lats):
             if any(min((j - q) % n, (q - j) % n) < gap * 0.45 and abs(l - m) < 3.5 for q, m in placed[-60:]):
@@ -257,7 +389,7 @@ def wear(t):
         mid = (a + span // 2) % n
         inward = 1.0 if K[mid] @ N[mid] > 0 else -1.0
         lines = rng.choice([2, 3, 3])
-        u = np.sort(rng.uniform(-0.55, 0.6, lines)) * half
+        u = np.sort(rng.uniform(-0.55, 0.6, lines)) * (hw[mid] if t.curve else half)
         for m in range(1, lines):                    # at least 6 ft apart
             u[m] = max(u[m], u[m - 1] + 6.5)
         for m in range(lines):
@@ -269,13 +401,21 @@ def wear(t):
             depth = ruts * 0.6 * np.clip(1 + walk(18, 0.22)[j], 0.6, 1.5) * rng.uniform(0.85, 1.15)
             # a wide shallow funnel where it starts, narrowing to a U about 5 ft across
             width = rng.uniform(4.6, 5.6) * np.clip(1 + walk(22, 0.08)[j], 0.85, 1.15) * (1 + 0.7 * (1 - fade))
-            d = np.abs(lat * inward - (u[m] + drift)) / (width / 2)
+            e = (lat * inward - (u[m] + drift)) / (width / 2)        # across the rut, + toward the corner's inside
+            d = np.abs(e) / np.where(e > 0, 1 + soft, 1)            # soft_inside eases that wall out wider
+            lip = 0.22 * np.sin(np.pi * (d - 1) / 0.7) ** 2 * np.where(e > 0, 1 - soft, 1)   # and lowers that lip
             groove = np.where(d < 1, -np.clip(1 - d ** 2, 0, 1) ** 1.5 / (1 + 0.3 * (1 - fade)),
-                              np.where(d < 1.7, 0.22 * np.sin(np.pi * (d - 1) / 0.7) ** 2, 0))
+                              np.where(d < 1.7, lip, 0))
             g = groove * depth * fade                # where ruts cross, the deeper one wins; the lips stay
             R = np.where(inside, np.minimum(R, np.minimum(g, 0)) + np.maximum(g, 0), R)
-    W[on] += R * smooth((half + 3 - D[on]) / 4)
-    W *= smooth((half + 4 - np.minimum(D, 99)) / 5)
+    if t.curve:
+        W[on] += R * smooth((hw[j] + 3 - D[on]) / 4)
+        m = D < 1e5
+        W[m] *= smooth((hw[np.clip(np.round(S[m] * 2).astype(int), 0, n - 1)] + 4 - D[m]) / 5)
+        W[~m] = 0
+    else:
+        W[on] += R * smooth((half + 3 - D[on]) / 4)
+        W *= smooth((half + 4 - np.minimum(D, 99)) / 5)
     J = obstacles(t, berms=False)                    # leave jump faces and whoops smooth
     return W * (1 - smooth(J / 0.4))
 
@@ -288,7 +428,7 @@ def build(t):
         return blur(H) + W, None
     G, D = outdoor_ground(t)
     H = blur(H, 1.6)
-    rough = noise(t.seed + 50, t.n, 260) * 0.25 + noise(t.seed + 51, t.n, 700) * 0.1
+    rough = (noise(t.seed + 50, t.n, 260) * 0.25 + noise(t.seed + 51, t.n, 700) * 0.1) * float(t.ground.get("rough", 1))
     roll = noise(t.seed + 55, t.n, 28) * 1.2 + noise(t.seed + 56, t.n, 60) * 0.5   # the lane is never dead flat
     xs = np.arange(t.n) * t.scale
     X, Z = np.meshgrid(xs, xs)

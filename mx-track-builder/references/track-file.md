@@ -13,6 +13,7 @@ All distances are feet, all angles degrees. `x` runs left to right and `z` top t
 | `pack` | Asset profile in `packs/` (default `miami-sx` or `oakhill-mx`). A JSON of that name beside the track file wins |
 | `shapes` | Your own presets: `mytable: {type: jump, height: 6, up: 24, top: 14, down: 20}` |
 | `settings` | Rarely needed overrides: `half` (flat half-width of the lane), `edge`, `scale`, `gate_size` |
+| `base` | mx only: an older track to rebuild, whose ground and scenery the new lap uses. See below |
 
 The map is 715 ft square for sx and 2,048 ft square for mx. Keep the line at least 35 ft (sx) or 40 ft (mx) from its edge.
 
@@ -26,7 +27,7 @@ Each lane has `from` and `to` points. Corners between them are worked out:
 
 `surface` is `dirt` (default), `whoops` or `sand`.
 
-`wear: {bumps: 1, ruts: 1}` (top level) roughs up the racing line: rounded braking bumps scattered over the last 70 ft before each corner, smaller chop over the first 45 ft after it, and 2 or 3 U-shaped ruts through each corner that open as a wide shallow funnel, then narrow and deepen. At 1 the bumps are about 7 ft long and 0.3 to 0.7 ft tall (as measured on hand-made tracks) and the ruts about 5 ft wide and 0.35 to 0.9 ft deep; 0 is none, up to 3. Jumps and whoops stay smooth.
+`wear: {bumps: 1, ruts: 1}` (top level) roughs up the racing line: rounded braking bumps scattered over the last 70 ft before each corner, smaller chop over the first 45 ft after it, and 2 or 3 U-shaped ruts through each corner that open as a wide shallow funnel, then narrow and deepen. At 1 the bumps are about 7 ft long and 0.3 to 0.7 ft tall (as measured on hand-made tracks) and the ruts about 5 ft wide and 0.35 to 0.9 ft deep; 0 is none, up to 3. Jumps and whoops stay smooth. `soft_inside: 1` (0 to 1, default 0) smooths each rut's edge on the corner's inside, where a rider found it caught the bike: that wall eases out over up to twice the width and the raised lip on that side goes, at the same depth.
 
 `own_assets: true` (top level) copies every file the track borrows from the source track into its own folder as `own-<path>` (about 35 MB for the Miami stadium) and points the references there, so riders no longer need the source track installed. The source's author still has to agree before you share it.
 
@@ -52,10 +53,59 @@ Each straight runs from the previous corner to its own `corner: [x, z]`, rounded
 | Field | Meaning |
 |---|---|
 | `relief` | Natural rise and fall across the map (default 30) |
-| `hills` | List of `[x, z, height, width]`; negative height makes a hollow |
-| `grade_smoothing` | Higher makes the track cut through hills instead of following them (default 60) |
+| `hills` | List of `[x, z, height, width]`; negative height makes a hollow. An entry can also be a landform: `{xz: [x, z], height, width}`, or `{path: [[x, z], ...], height, width}` for a ridge or a valley along a line. `flat: 0.5` gives it a level top and steep sides (a mesa or a bench), `ragged` wobbles its outline (default 0.05 of the width) |
+| `dunes` | `{height: 3, every: 120, turn: 35}`: long rolling swells across the whole map, `every` ft apart, running `turn` degrees off north. For the track to ride over them rather than cut through, set `grade_smoothing` to about a tenth of `every` |
+| `grade_smoothing` | Higher makes the track cut through hills instead of following them (default 60, in ft along the lap). Anything in the ground shorter than about twice this, such as dunes or short ramps between benches, is smoothed out of the track bed |
 | `camber` | How much of the hillside's slope the track keeps from side to side: 0 is flat across (default), 0.5 keeps half, so corners on a slope go off-camber |
-| `grass`, `dry_grass`, `dirt` | Colours as `"#rrggbb"` |
+| `raise` | Feet the track bed stands above the ground beside it, as on tracks built up from the surrounding field (default 0) |
+| `rough` | How rough the ground off the track is (default 1; 0.5 is smoother) |
+| `patches` | With a pack whose ground pictures are recoloured (`tint`), how thickly they are scattered off the track (default 1) |
+| `grass`, `dry_grass`, `dirt` | Colours as `"#rrggbb"`. A pack can set its own defaults |
+
+## Outdoor: `line`
+
+A lap that mixes hairpins, sweepers and straights, with its width, banking and height changing along it. `examples/flowing.yaml` is laid out this way. The lap runs from point to point, in order and back to the first, and rounds each point like the corners of `straights`: give a point a `radius` and its corner is that tight, leaving straight run either side; leave it out and the corner sweeps as wide as the points around it allow, so a row of such points makes one long flowing bend. Points in a straight row make a dead straight. The whole line is then smoothed over about 10 ft (`settings: {ease: 10}`), so every corner eases in and out. Use `line` or `straights`, not both.
+
+- **Hairpin:** one point where the lap doubles back, 150 to 165 deg, with `radius: 25` to `35`. The sharper the turn, the more straight run it needs either side (`straights` and the error say how much). Or two points about 60 ft apart, both `radius: 30`, turning the same way: a 180 with parallel lanes. The two points must be at least twice the radius apart, and more once either one turns past 90 deg.
+- **Corner:** a point with `radius: 40` to `90`.
+- **Sweeper and S-bend:** points without a radius, 150 to 300 ft apart, a little off the straight line between their neighbours.
+- **Mix:** the rider's 46 outdoor tracks have about one hairpin per 1,000 ft (6 a lap), 1.7 corners of 90 deg or more per 1,000 ft, a third of the lap dead straight and 60 percent of their jumps on a bend. Giving every point a radius makes straights and corners, which reads like the old tracks; giving none makes one endless sweeper. Run `compare` on the built track.
+
+| Point field | Meaning |
+|---|---|
+| `xz` | The corner point, ft. The lap rounds it, so it runs inside the point by more the wider the corner |
+| `radius` | Corner radius, ft, 20 or more. Leave out for as wide as the points around it allow |
+| `name` | Shown in the picture and in `straights` |
+| `half` | Half-width of the lane at this point, 9 to 45 ft, eased to the next point's. A point without one uses `settings.half`, so set it on every point of a stretch that should stay wide or narrow |
+| `berm` | Berm height on the outside of this point's bend, eased to the next point's; bends tighter than about 220 ft radius get one, full height at 45 ft or tighter. A point without one uses the default |
+| `bank` | Lean the bed into this point's bend, degrees, up to 25; negative leans it out (off-camber). Eased to the next point's; a point without one is flat |
+| `lift` | Raise or lower the bed at this point, ft, eased to the next point's: a bench cut into a hill, or a run built up over a hollow. A point without one is 0 |
+| `features` | As on straights, with `at` in ft after the middle of this point's corner. A double, triple or rhythm may carry on past the next point, so jumps can sit on bends |
+| `surface` | As on straights |
+
+`straights` lists each point's length (from the middle of its corner to the next), the degrees it turns, its tightest radius and its widths, then counts hairpins, corners and straight as `compare` would and names any lanes too close; `straights T.yaml --picture P.png` draws the lap, its points and jumps, so a layout can be tried in a second before the full build. Riders leave a hairpin slowly, so keep doubles and triples out of the 150 ft after one; `check` says how fast a rider must hit each jump and roughly how fast they can. Keep the centre lines of two parts of the lap at least the two half-widths plus 20 ft apart. The start's last point must sit on the lap, on a straight part, after a corner rather than in it.
+
+## Outdoor: `base`, rebuilding an older track
+
+A new lap on the ground of a track that is already installed, among the scenery it already has. The older track is only read; the result is a separate track beside it.
+
+```yaml
+name: OldTrack2                   # its own name; Windows sees names that differ only in capitals as one folder
+settings: {res: 11, scale: 0.4}   # the same map size as the older track, so its coordinates carry over
+base:
+  track: OldTrack                 # an installed track, or a folder of that name beside the track file
+  soften: 30                      # ft of smoothing: its hills stay, its jumps, berms and ruts go (default 30; 0 keeps them)
+  props: ["pine_*", bleachers]    # its models to keep, by file name without the ending; * stands for anything
+  billboards: true                # its flat trees and crowd
+  decals: [grass]                 # its ground pictures to keep; they go under the new lap's dirt
+```
+
+- **Copy the older track's `terrain.hf`, `terrain.png`, `statues`, `billboards` and `decals`** to a folder beside the track file and name that one, so editing the older track later does not move the new one's ground.
+- **Map size** is `2^(res + 1) x scale` ft; the first two numbers in the older track's `terrain.hf` are its res and scale. A finer grid is fine: res 10 at 0.8 and res 11 at 0.4 are both 1,638 ft. `relief` is 0 on such a track unless you set it, and `hills` and `dunes` add to the older ground.
+- **Scenery stays where it is clear** of the new lap and start: 14 ft from the lane's edge, or a billboard's own height when that is less, and behind the berm in tight bends. `pieces OldTrack` lists the names; a name that matches nothing is an error that lists what there is.
+- **Name what to keep.** Leave out its stakes, bales, banners and finish, which marked the old lap; the new one gets its own. `props: ["*"]` keeps everything.
+- **Its dirt and light:** copy the dirt picture into the art folder as `art: dirt`, and its `lighting` file as `art: lighting`.
+- Run `measure` and `compare` on the older track first: they show whether its trouble is the width, the straights, the corners or the jumps. Its timing gates may not follow the lap people ride, and then those numbers mean little.
 
 ## Features
 
@@ -69,6 +119,7 @@ Each straight runs from the previous corner to its own `corner: [x, z]`, rounded
 | `{shape: roller, at: 30, count: 6, every: 28}` | A row |
 | `{whoops: 12, at: 18, height: 2.3, spacing: 19}` | A set that builds up over two and tapers on the last |
 | `{shape: double, at: 75, gap: 76, height: 6.5}` | mx only; gap is lip to landing crest |
+| `{shape: double, at: 75, gap: 66, landing: {height: 4.5, down: 24}}` | One double's or triple's own `lip`, `middle` or `landing`, changed from the preset; the others keep it |
 | `{shape: triple, at: 60, gap: 112}` | mx only; gap is first lip to last landing crest |
 | `{type: jump, at: 20, height: 5, up: 24, top: 13, down: 19}` | Fully custom |
 
@@ -82,7 +133,7 @@ In supercross build doubles and triples from `triple_lip`, `triple_middle`, `tri
 
 ## Start and finish
 
-`start.path` lists `[x, z, half_width]` from the gate to where it meets the lap, always moving away from the gate. The first half-width must cover the gates: gates x 2 ft, plus 4. `open_from` is how far along the lap-side edge opens so riders can merge. `gates` defaults to 22 (sx) or 40 (mx).
+`start.path` lists `[x, z, half_width]` from the gate to where it meets the lap, always moving away from the gate. The first half-width must cover the gates: gates x 2 ft, plus 4. `open_from` is how far along the lap-side edge opens so riders can merge. `gates` defaults to 22 (sx) or 40 (mx). A jump on the lap beside the start path spreads its shoulders over its half width plus 20 ft, so keep jumps that far from the start or check says the start is not level side to side.
 
 `finish: {straight: 9, at: 65.5}` puts the line on a lip. Straights are numbered as listed in the file. On an outdoor track put it before the start merges in.
 
@@ -101,7 +152,7 @@ art:
     - {image: send.png, straight: 2, at: 86, size: 24, side: 0} # on the track, upright to the rider
 ```
 
-`skins` takes any prop name under `statues` in the pack, and `gate` for the starting gates (a picture only, laid out like the pack's gate texture). Start from the borrowed texture so the picture lands in the right place: an outdoor banner has two cloth strips, one per side. Paint pictures are square with see-through backgrounds. Every side must be 32, 64 ... 4096 px. Trees and grass keep clear of `xz` paint, and `check` notes any that laps onto the riding line. Takeoff paint reads best about 11 ft before the crest. Draw original artwork; leave out real company logos.
+`skins` takes any prop name under `statues` in the pack, and `gate` for the starting gates (a picture only, laid out like the pack's gate texture). Start from the borrowed texture so the picture lands in the right place: an outdoor banner has two cloth strips, one per side. Paint pictures are square with see-through backgrounds. Every side must be 32, 64 ... 4096 px. Bump and shine maps beside a picture in the art folder (`dirt_norm.png`, `_spec`, `_tnorm`, `_tspec`) go with it. Trees and grass keep clear of `xz` paint, and `check` notes any that laps onto the riding line. Takeoff paint reads best about 11 ft before the crest. Draw original artwork; leave out real company logos.
 
 To change the whole world rather than just the signs:
 
@@ -132,4 +183,9 @@ art:
 
 sx: `nets` (corner numbers with a catch net), `keep_props_outside: [x0, z0, x1, z1]` (where the stadium's own props may stay), `drop_props: [FSX, stage]` (the stadium's own props to leave out, by model file name).
 
-mx: `trees`, `trees2`, `bushes`, `grass` (counts), `paddock: [x, z]` (top-left corner of a 200 x 180 ft parking area), `paddock_columns`.
+mx: `trees`, `trees2`, `bushes`, `grass` (counts), `paddock: [x, z]` (top-left corner of a 200 x 180 ft parking area), `paddock_columns`. On a `line` track, and with any pack:
+
+- `edge: {prop: stake, every: 24}` marks the edge of the lane, standing back on the outside of tight bends; `inside: {prop: bale, every: 12}` lines the inside of tight bends. `prop: none` leaves either out.
+- `plants` scatters any of the pack's props: `[{prop: pine, count: 60, gap: [45, 1000], apart: 26, clump: 0.6, within: [x, z, radius]}]`. `gap` is the nearest and furthest ft from the lane edge, `apart` the least ft between two, `clump` (0 to 1) bunches them into stands, `within` keeps them to one area. The start, paddock and art are kept clear.
+- `place` puts single props by hand: `[{prop: oak, xz: [400, 220], turn: 30, y: 0}]`.
+- `banners: {every: 2, count: 3}` thins the borrowed banners: a row at every second place they would go (bermed bends, corners, long straights), three to a row. `count: 0` or `banners: none` leaves them out. Any layout.

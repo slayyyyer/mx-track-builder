@@ -191,13 +191,18 @@ def expand(entries, kind, presets):
         if shape in ("double", "triple") and kind == "mx":
             gap = float(e.pop("gap", 72 if shape == "double" else 105))
             scale = float(e.pop("height", 6.5)) / 6.5
-            if e:
-                raise SpecError(f"{where}: {shape} takes gap and height, not {sorted(e)}")
             parts = ["lip", "landing"] if shape == "double" else ["lip", "middle", "landing"]
+            own = {p: e.pop(p) for p in parts if p in e}   # this jump's own changes to one of its parts
+            if e:
+                raise SpecError(f"{where}: {shape} takes gap, height and changes to its {', '.join(parts)}, not {sorted(e)}")
             items = []
             for p in parts:
                 q = dict(presets[p])
                 q["height"] = q["height"] * scale
+                c = own.get(p) or {}
+                if not isinstance(c, dict) or set(c) - (set(q) - {"type"}):
+                    raise SpecError(f"{where}: the {shape}'s {p} takes {sorted(set(q) - {'type'})}")
+                q.update(c)                          # a height given here is the part's own, not scaled
                 items.append(Item(p, 0, q, group=f"{shape}@{at:g}"))
             lip = items[0].crest()[1]               # gap runs from lip edge to landing crest
             items[0].at = at

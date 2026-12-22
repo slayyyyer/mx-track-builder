@@ -2,12 +2,13 @@
 import math
 import os
 import re
+import shutil
 
 import numpy as np
 from PIL import Image
 
 from .layout import dist_to
-from .shapes import half_turn, smooth
+from .shapes import SpecError, half_turn, smooth
 from .terrain import noise
 
 
@@ -27,17 +28,32 @@ def along(dx, dz):
 class Statues:
     def __init__(self, t):
         self.t, self.out, self.root, self.used = t, [], t.pack["track"], {}
+        self.rng = np.random.default_rng(t.seed + 11)  # which size of a plant, apart from every other choice
+
+    def ref(self, p):
+        """A pack path: in the source track, or `@other_track/...` for one borrowed from another track."""
+        return p if p.startswith("@") else f"@{self.root}/{p}"
+
+    def has(self, role):
+        return role in self.t.pack["statues"]
 
     def put(self, x, z, ang, role, tex=None, y=0.0):
         r = self.t.pack["statues"][role]
+        if "parts" in r:                             # several models with their own pictures, in one or more sizes
+            k = int(self.rng.integers(len(r["models"])))
+            stem, lift = r["models"][k], (r.get("y") or [0.0] * len(r["models"]))[k]
+            for n, (suffix, png) in enumerate(r["parts"]):
+                tail = self.ref(stem + r["shape"]) if r.get("shape") and n == 0 else "null"
+                self.out.append(f"[{x:.6f} {y + lift:.6f} {z:.6f}] {half_turn(ang):.6f} {self.ref(stem + suffix)} {self.ref(png)} {tail}")
+            return
         png, shp = tex or r["texture"], r.get("shape")
         own, jm = self.t.art.skins.get(role), self.t.art.models.get(role)
         if own and not png.startswith("@"):          # the track's own artwork, in turn
             k = self.used[role] = self.used.get(role, -1) + 1
             png = self.t.art.ref(own[k % len(own)])
-        png = png if png.startswith("@") else f"@{self.root}/{png}"
-        tail = f"@{self.root}/{shp}" if shp and not jm else "null"
-        model = self.t.art.ref(jm) if jm else f"@{self.root}/{r['model']}"
+        png = self.ref(png)
+        tail = self.ref(shp) if shp and not jm else "null"
+        model = self.t.art.ref(jm) if jm else self.ref(r["model"])
         self.out.append(f"[{x:.6f} {y:.6f} {z:.6f}] {half_turn(ang):.6f} {model} {png} {tail}")
 
 
@@ -177,10 +193,13 @@ def mx_statues(t):
         return -70 - room < q < st.length + room and abs(lat - m) < w + room
 
     def edge(x, z, ang, role, tex=None):             # only where it is clear of every lane
-        if dist_to(path, x, z) > t.half - 0.5 and not in_start(x, z, -1):
+        clear = t.gap(x, z) > -0.5 if t.curve else dist_to(path, x, z) > t.half - 0.5
+        if clear and not in_start(x, z, -1) and S.has(role):
             S.put(x, z, ang, role, tex)
-    ads, b = [t.art.ref(f) for f in t.art.skins.get("banner", [])] or P["banner_textures"], 0
-    for leg in t.legs:
+    ads, b = [t.art.ref(f) for f in t.art.skins.get("banner", [])] or P.get("banner_textures") or [None], 0
+    every, count = banner_rows(t)
+    row = -1
+    for leg in t.legs if not t.curve else ():
         ang = along(leg.ux, leg.uz)
         n = max(2, int(leg.L / 24))
         for k in range(n + 1):
@@ -193,9 +212,14 @@ def mx_statues(t):
                         edge(*leg.at(s, side * (off + 3)), ang, "bale")
         if leg.L > 260:                              # a short row of banners on the longer straights
             side, s0 = rng.choice((-1, 1)), rng.uniform(.3, .55) * leg.L
-            for k in range(4):
-                edge(*leg.at(s0 + k * 13, side * (off + 12)), math.atan2(-leg.uz, leg.ux), "banner", ads[b % len(ads)])
-            b += 1
+            row += 1
+            n = 4 if count is None else count
+            if row % every == 0 and n:
+                for k in range(n):
+                    edge(*leg.at(s0 + k * 13, side * (off + 12)), math.atan2(-leg.uz, leg.ux), "banner", ads[b % len(ads)])
+                b += 1
+    if t.curve:
+        flow_edges(t, edge, ads)
     for tn in t.turns:
         r = tn.r + t.half + 20
         for x, z, a in tn.arc(r, max(2, int(math.radians(tn.sweep) * r / 24)), trim=4):
@@ -207,6 +231,10 @@ def mx_statues(t):
         if tn.sweep > 60:
             r += 14
             n = min(5, int(math.radians(tn.sweep) * r / 14))
+            row += 1
+            n = n if count is None else min(count, n)
+            if row % every or not n:
+                continue
             for k in range(n):
                 a = math.radians(tn.facing) + (k - (n - 1) / 2) * 13 / r
                 edge(tn.cx + r * math.cos(a), tn.cz + r * math.sin(a), math.atan2(-math.cos(a), -math.sin(a)),
@@ -250,21 +278,210 @@ def mx_statues(t):
                 continue
             made.append((x, z))
             S.put(x, z, rng.uniform(-math.pi, math.pi), role)
-    scatter("tree", int(d.get("trees", 230)), 62, 1e9, True, 22)
-    scatter("tree2", int(d.get("trees2", 45)), 62, 1e9, True, 30)
-    scatter("bush", int(d.get("bushes", 40)), 45, 400, False, 25)
-    scatter("grass", int(d.get("grass", 620)), 40, 170, False, 9)
+    for role, n, near, far, clumped, apart in (("tree", 230, 62, 1e9, True, 22), ("tree2", 45, 62, 1e9, True, 30),
+                                                ("bush", 40, 45, 400, False, 25), ("grass", 620, 40, 170, False, 9)):
+        key = {"tree": "trees", "tree2": "trees2", "bush": "bushes"}.get(role, role)
+        if S.has(role):
+            scatter(role, int(d.get(key, n)), near, far, clumped, apart)
+    plants(t, S, in_start)
+    if t.base:
+        S.out += clear_of_lap(t, t.base.props)
+    for k, q in enumerate(d.get("place") or [], 1):  # the pack's own props, one by one
+        q = dict(q)
+        if q.get("prop") not in P["statues"] or "xz" not in q or set(q) - {"prop", "xz", "turn", "y"}:
+            raise SpecError(f"dress place {k}: needs prop (one of {sorted(P['statues'])}) and xz; turn and y are optional")
+        S.put(*map(float, q["xz"]), math.radians(float(q.get("turn", 0))), q["prop"], y=float(q.get("y", 0)))
     return S.out
+
+
+def clear_of_lap(t, rows, room=14.0):
+    """The lines of an older track's props or billboards that stand clear of the new lap and start: `room` ft from the
+    lane's edge, or a billboard's own height when that is less, and behind the berm in tight bends."""
+    st, out = t.start, []
+    for x, z, line in rows:
+        m = re.match(r"\[[^\]]+\] (\S+) \S+ @\S+$", line)     # a billboard: height, width over height, picture
+        r = min(room, float(m[1])) if m else room
+        q, lat = st.local(x, z)
+        mid, w = st.mid(np.clip(q, 0, st.length))
+        if t.gap(x, z, berm=20.0) > r and not (-30 - r < q < st.length + r and abs(lat - mid) < w + r):
+            out.append(line)
+    return out
+
+
+def banner_rows(t):
+    """How thickly the track file wants rows of banners: a row at every `every`-th place, `count` banners in
+    each (None keeps each place's usual number, 0 leaves banners out)."""
+    b = t.dress.get("banners")
+    if b is None:
+        return 1, None
+    if b == "none":
+        return 1, 0
+    ok = isinstance(b, dict) and not set(b) - {"every", "count"}
+    every, count = (b.get("every", 1), b.get("count")) if ok else (0, None)
+    if not ok or not isinstance(every, int) or every < 1 or count is not None and (not isinstance(count, int) or count < 0):
+        raise SpecError("dress banners takes every (a row at every so many places, 1 or more) and count "
+                        "(banners in a row, 0 for none), or none")
+    return every, count
+
+
+def flow_edges(t, edge, ads):
+    """A flowing lap's trackside: markers down both sides, bales on the inside of tight bends, banners round
+    the outside of the bigger ones and on the long gentle stretches, and bales at the foot of the bigger jumps."""
+    c, d = t.curve, t.dress
+    e, ins = d.get("edge") or {}, d.get("inside") or {}
+    role, every = e.get("prop", "stake"), float(e.get("every", 24))
+    irole, ievery = ins.get("prop", "bale"), float(ins.get("every", 12))
+    for k in (e, ins):
+        if set(k) - {"prop", "every"} or k.get("prop", "stake") not in t.pack["statues"] and k.get("prop") != "none":
+            raise SpecError(f"dress edge and inside take prop (none or one of {sorted(t.pack['statues'])}) and every")
+    tight = lambda s: abs(c.value(c.K, s)) > 1 / 110
+    if role != "none" and every > 0:
+        for s in np.arange(0, c.lap, every):
+            k, hw, ang = c.value(c.K, s), c.value(c.hw, s), along(*c.dir(s))
+            for side in (-1, 1):
+                if tight(s) and side * k > 0 and irole != "none":
+                    continue                         # the inside of a tight bend gets bales instead
+                edge(*c.at(s, side * (hw + (20 if tight(s) else 1))), ang, role)   # outside a tight bend: behind the berm
+    if irole != "none" and ievery > 0:
+        for s in np.arange(0, c.lap, ievery):
+            if tight(s):
+                side = 1 if c.value(c.K, s) > 0 else -1
+                edge(*c.at(s, side * (c.value(c.hw, s) + 1)), along(*c.dir(s)), irole)
+    b, (every, count), row = 0, banner_rows(t), -1
+    for s0, s1 in c.bends(c.berm, pad=0):            # banners round the outside of each bend with a real berm
+        q = np.linspace(s0, s1, 30)
+        if c.value(c.berm, q).max() < 1.5:
+            continue
+        row += 1
+        n = 4 if count is None else count
+        if row % every or not n:
+            continue
+        m = float(q[np.argmax(np.abs(c.value(c.K, q)))])
+        side = -1 if c.value(c.K, m) > 0 else 1
+        for j in range(n):
+            s = m + (j - n / 2) * 14 + 7
+            dx, dz = c.dir(s)
+            edge(*c.at(s, side * (c.value(c.hw, s) + 34)), math.atan2(side * dz, -side * dx), "banner", ads[b % len(ads)])
+        b += 1
+    for it in c.items:                               # bales mark the foot of each bigger jump
+        if it.name != "whoop" and it.crest()[2] >= 5:
+            for side in (-1, 1):
+                for s in (it.at + 4, it.at + 12):
+                    edge(*c.at(s, side * (c.value(c.hw, s) + 4)), along(*c.dir(s)), "bale")
+
+
+PLANT = {"prop", "count", "gap", "apart", "clump", "within"}
+
+
+def plants(t, S, in_start):
+    """`dress: plants:` rows, each one kind of prop spread around the track: `gap` is [nearest, farthest] ft
+    from the edge of the lane, `apart` the least space between two, `clump` 0 (even) to 1 (in thickets),
+    `within` [x, z, radius] keeps them to one area."""
+    rng = np.random.default_rng(t.seed + 13)
+    pad = t.dress.get("paddock")
+    D = getattr(t, "D", None)
+    for k, p in enumerate(t.dress.get("plants") or [], 1):
+        where = f"dress plants {k}"
+        if not isinstance(p, dict) or set(p) - PLANT or p.get("prop") not in t.pack["statues"] or "count" not in p:
+            raise SpecError(f"{where}: needs prop (one of {sorted(t.pack['statues'])}) and count; "
+                            "gap, apart, clump and within are optional")
+        near, far = map(float, p.get("gap", [40, 1e9]))
+        apart, clump, count = float(p.get("apart", 12)), float(p.get("clump", 0)), int(p["count"])
+        box = p.get("within")
+        field = noise(t.seed + 500 + k, 257, max(3, int(t.world / 220)))
+        cell, made, grid, tries = max(apart, 1.0), 0, {}, 0
+        while made < count and tries < count * 80:
+            tries += 1
+            if box:
+                a, r = rng.uniform(0, 2 * math.pi), box[2] * math.sqrt(rng.uniform())
+                x, z = box[0] + r * math.cos(a), box[1] + r * math.sin(a)
+            else:
+                x, z = rng.uniform(20, t.world - 20, 2)
+            if not 20 < x < t.world - 20 or not 20 < z < t.world - 20:
+                continue
+            if clump and field[int(z / t.world * 256), int(x / t.world * 256)] < rng.uniform(-1, 1) * clump + (clump - 1):
+                continue
+            g = D[int(z / t.scale), int(x / t.scale)] - t.half if D is not None else 1e6
+            if g > 1e5:                              # beyond the measured band: work it out
+                g = t.gap(x, z)
+            if not near < g < far or in_start(x, z, max(near, 8)):
+                continue
+            if pad and pad[0] - 45 < x < pad[0] + 215 and pad[1] - 60 < z < pad[1] + 190:
+                continue
+            if t.art.covers(x, z, 6):
+                continue
+            i, j = int(x // cell), int(z // cell)
+            if any((x - a) ** 2 + (z - b) ** 2 < apart * apart for di in (-1, 0, 1) for dj in (-1, 0, 1)
+                   for a, b in grid.get((i + di, j + dj), ())):
+                continue
+            grid.setdefault((i, j), []).append((x, z))
+            made += 1
+            S.put(x, z, rng.uniform(-math.pi, math.pi), p["prop"])
+
+
+def decal_refs(t, kind):
+    """The pack's ground pictures of one kind (lane, edge, off): recoloured copies when the pack asks for it."""
+    v = t.pack["decals"].get(kind) or []
+    v = [v] if isinstance(v, str) else v
+    if t.pack["decals"].get("tint"):
+        return [f"@{t.name}/art-tint-{kind}-{os.path.basename(f)}" for f in v]
+    return [f if f.startswith("@") else f"@{t.pack['track']}/{f}" for f in v]
+
+
+def write_tints(t, out):
+    """Recolour the pack's ground pictures to this track's dirt and grass, keeping their bump and shine maps."""
+    if not t.pack["decals"].get("tint"):
+        return
+    g, rgb = t.ground, lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], np.float32)
+    dirt = rgb(g.get("dirt", t.pack["dirt_colour"]))
+    want = {"lane": dirt, "edge": np.minimum(dirt * 1.12, 255), "off": rgb(g.get("dry_grass", t.pack.get("dry_grass", "#94875a")))}
+    for kind, colour in want.items():
+        v = t.pack["decals"].get(kind) or []
+        for f in [v] if isinstance(v, str) else v:
+            src = os.path.join(t.src, f)
+            with Image.open(src) as im:
+                a = np.array(im.convert("RGBA"), np.float32)
+            on = a[..., 3] > 128
+            gain = colour / np.maximum(a[..., :3][on].mean(0), 1)
+            a[..., :3] = np.clip(a[..., :3] * gain, 0, 255)
+            name = f"art-tint-{kind}-{os.path.basename(f)}"
+            Image.fromarray(a.astype(np.uint8)).save(os.path.join(out, name))
+            stem, ext = os.path.splitext(f)
+            for extra in ("_tnorm", "_tspec", "_norm", "_spec"):
+                if os.path.exists(os.path.join(t.src, stem + extra + ext)):
+                    shutil.copyfile(os.path.join(t.src, stem + extra + ext),
+                                    os.path.join(out, os.path.splitext(name)[0] + extra + ext))
 
 
 def mx_decals(t):
     rng = np.random.default_rng(t.seed)
-    ref = t.art.ref(t.art.dirt) if t.art.dirt else f"@{t.pack['track']}/{t.pack['decals']['lane']}"
+    lane = [t.art.ref(t.art.dirt)] if t.art.dirt else decal_refs(t, "lane")
+    ref = lane[0]
     out = [decal(t.world / 2, t.world / 2, 0.0, t.world, f"@{t.name}/ground.png")]
+    if t.base and t.base.decals:                     # the older ground pictures, and the painted lane again on top
+        out += [line for _, _, line in t.base.decals] + [decal(t.world / 2, t.world / 2, 0.0, t.world, f"@{t.name}/lane.png")]
     spin = lambda: rng.uniform(-math.pi, math.pi)
-    for x, z in t.path(6.0):
-        for _ in range(3):
-            out.append(decal(x + rng.uniform(-13, 13), z + rng.uniform(-13, 13), spin(), 30, ref))
+    c = t.curve
+    if c:                                            # patches off the track, then the edges, then the lane on top
+        more = float(t.ground.get("patches", 1))
+        off, rim = decal_refs(t, "off"), decal_refs(t, "edge")
+        for x in np.arange(13, t.world, 26 / max(more, 0.2) ** 0.5) if off and more > 0 else ():
+            for z in np.arange(13, t.world, 26 / max(more, 0.2) ** 0.5):
+                x1, z1 = x + rng.uniform(-9, 9), z + rng.uniform(-9, 9)
+                if 4 < t.D[min(int(z1 / t.scale), t.n - 1), min(int(x1 / t.scale), t.n - 1)] - t.half < 130:
+                    out.append(decal(x1, z1, spin(), 34, off[rng.integers(len(off))]))
+        for s in np.arange(0, c.lap, 9.0) if rim else ():
+            hw = c.value(c.hw, s)
+            for side in (-1, 1):
+                out.append(decal(*c.at(s + rng.uniform(-3, 3), side * (hw + rng.uniform(1, 6))), spin(), 22, rim[rng.integers(len(rim))]))
+        for s in np.arange(0, c.lap, 6.0):
+            hw = c.value(c.hw, s)
+            for _ in range(max(2, int(round(3 * hw / 19)))):
+                out.append(decal(*c.at(s + rng.uniform(-3, 3), rng.uniform(-1, 1) * (hw - 6)), spin(), 30, lane[rng.integers(len(lane))]))
+    else:
+        for x, z in t.path(6.0):
+            for _ in range(3):
+                out.append(decal(x + rng.uniform(-13, 13), z + rng.uniform(-13, 13), spin(), 30, ref))
     st = t.start
     for q in np.arange(-8, st.length, 11.0):
         m, w = st.mid(max(q, 0))
@@ -295,12 +512,13 @@ def lines(t, out, X, Z, d, g):
         add(m.astype(np.float32), rgb(v["colour"]))
 
 
-def ground_image(t, D, size=4096):
-    """Painted aerial for outdoor tracks: grass, worn edges, dirt where you ride."""
+def ground_image(t, D, size=4096, lane_only=False):
+    """Painted aerial for outdoor tracks: grass, worn edges, dirt where you ride. `lane_only` is just its dirt,
+    see-through everywhere else."""
     rng = np.random.default_rng(t.seed + 3)
     rgb = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]
     g = t.ground
-    green, dry = rgb(g.get("grass", "#5f6f3a")), rgb(g.get("dry_grass", "#94875a"))
+    green, dry = rgb(g.get("grass", t.pack.get("grass", "#5f6f3a"))), rgb(g.get("dry_grass", t.pack.get("dry_grass", "#94875a")))
     dirt = rgb(g.get("dirt", t.pack["dirt_colour"]))
     c0, c1, c2, c3 = (noise(t.seed + 20 + k, size, c).astype(np.float32) for k, c in enumerate((7, 40, 230, 900)))
     mix = np.clip(.45 + .35 * c0 + .25 * c1 + .2 * c2 + .12 * c3, 0, 1)
@@ -324,6 +542,9 @@ def ground_image(t, D, size=4096):
     worn *= float(g.get("worn", 1))
     a = np.maximum(lane, worn)
     grain = rng.normal(0, 1, (size, size)).astype(np.float32) * (5 - 2 * lane)
+    if lane_only:
+        out = np.dstack([dirt[k] * (1 + .05 * c2) + grain for k in range(3)] + [a * 255])
+        return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
     out = np.zeros((size, size, 3), np.uint8)
     for k in range(3):
         c = green[k] * (1 - mix) + dry[k] * mix
@@ -343,6 +564,10 @@ def tilemap(t):
     P = t.pack["tiles"]
     T = np.full((n, n), P["base"], np.uint8)
     blend = 6.0
+    if "lane" in P and getattr(t, "D", None) is not None:   # the riding lane and its edges on their own surfaces
+        d = t.D[1::2, 1::2][:n, :n] - t.half
+        T[d < 14] = P.get("edge", P["lane"])
+        T[d < 2] = P["lane"]
     if "berm" in P:
         for tn in t.turns:
             d = np.hypot(TX - tn.cx, TZ - tn.cz)

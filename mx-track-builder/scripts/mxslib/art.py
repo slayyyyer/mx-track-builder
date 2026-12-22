@@ -106,7 +106,9 @@ class Art:
         for f in os.listdir(out):
             if f.startswith("art-"):
                 os.remove(os.path.join(out, f))
-        for f in self.files:
+        maps = [s + k + e for s, e in map(os.path.splitext, self.files) if e.lower() == ".png"
+                for k in ("_norm", "_spec", "_tnorm", "_tspec")]   # the game finds a picture's bump and shine maps by name
+        for f in self.files | {m for m in maps if os.path.exists(self.path(m))}:
             with open(self.path(f), "rb") as a, open(os.path.join(out, "art-" + f), "wb") as b:
                 b.write(a.read())
 
@@ -124,7 +126,8 @@ class Art:
             raise SpecError(f"{where}: straight {n} is inside a hairpin or does not exist")
         leg = self.t.legs[self.t.raw_to_leg[n]]
         c, q = math.cos(turn), math.sin(turn)
-        return *leg.at(s, side), leg.ux * c - leg.uz * q, leg.uz * c + leg.ux * q, False
+        ux, uz = leg.dir(s)
+        return *leg.at(s, side), ux * c - uz * q, uz * c + ux * q, False
 
     def _paint(self, p, where):
         if "image" not in p or "size" not in p:

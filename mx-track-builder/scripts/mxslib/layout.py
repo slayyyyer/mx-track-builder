@@ -8,6 +8,7 @@ import numpy as np
 import yaml
 
 from .art import Art
+from .base import Base
 from .shapes import PRESETS, SpecError, expand
 
 PLUGIN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -37,6 +38,9 @@ class Leg:
 
     def at(self, s, side=0.0):
         return self.a[0] + self.ux * s - self.uz * side, self.a[1] + self.uz * s + self.ux * side
+
+    def dir(self, s=0.0):
+        return self.ux, self.uz
 
 
 class Turn:
@@ -148,23 +152,32 @@ class Track:
             raise SpecError(f"no asset pack profile called {self.pack_name}")
         with open(pp, encoding="utf-8") as f:
             self.pack = json.load(f)
-        self.src = os.path.join(game_dir(), self.pack["track"])
         self.presets = dict(PRESETS[self.kind], **(d.get("shapes") or {}))
         self.dress = d.get("dress") or {}
         self.ground = d.get("ground") or {}
         self.wear = d.get("wear") or {}
-        bad = set(self.wear) - {"bumps", "ruts"}
-        if bad or not all(isinstance(v, (int, float)) and 0 <= v <= 3 for v in self.wear.values()):
-            raise SpecError("wear takes bumps and ruts, each a strength from 0 (none) to 3 (heavy); 1 is normal")
+        self.base = Base(self, d["base"]) if d.get("base") else None
+        if self.base and self.kind != "mx":
+            raise SpecError("base is for outdoor tracks; a supercross floor is flat")
+        bad = set(self.wear) - {"bumps", "ruts", "soft_inside"}
+        if bad or not all(isinstance(v, (int, float)) and 0 <= v <= 3 for v in self.wear.values()) \
+                or not 0 <= self.wear.get("soft_inside", 0) <= 1:
+            raise SpecError("wear takes bumps and ruts, each a strength from 0 (none) to 3 (heavy) where 1 is normal, "
+                            "and soft_inside, 0 to 1, which smooths each rut's edge on the corner's inside")
         self.link = [tuple(map(float, p)) for p in d.get("link") or []]
         self.link_checkpoints = d.get("link_checkpoints")
         self.raw_to_leg = {}
+        self.curve = None
+        if sum(bool(d.get(k)) for k in ("lanes", "straights", "line")) > 1:
+            raise SpecError("use one of `lanes`, `straights` or `line`, not more")
         if d.get("lanes"):
             self._lanes(d["lanes"])
         elif d.get("straights"):
             self._corners(d["straights"])
+        elif d.get("line"):
+            self._line(d["line"])
         else:
-            raise SpecError("the track needs `lanes` (from/to) or `straights` (corner/radius)")
+            raise SpecError("the track needs `lanes` (from/to), `straights` (corner/radius) or `line` (points of a flowing loop)")
         if not d.get("start"):
             raise SpecError("the track needs a `start`")
         self.start = Start(d["start"], c["gates"])
@@ -180,12 +193,30 @@ class Track:
             raise SpecError("finish.at is past the end of its straight")
         self.art = Art(self, d.get("art"))
 
+    @property
+    def src(self):
+        """Folder of the track the scenery comes from (unpacked from its .saf if need be)."""
+        from .saf import source_dir
+        if not hasattr(self, "_src"):
+            self._src = source_dir(self.pack["track"])
+        return self._src
+
     def _berm(self, sweep, spec):
         if spec is not None:
             return float(spec)
         if sweep >= 150:
             return self.cfg["berm180"]
         return self.cfg["berm90"] * min(1.0, sweep / 80)
+
+    def _line(self, pts):
+        from .flow import Curve
+        if self.kind != "mx":
+            raise SpecError("`line` is for outdoor tracks; supercross uses lanes or straights")
+        if self.link:
+            raise SpecError("a line is already a loop, so it takes no `link`")
+        self.curve = Curve(self, pts)
+        self.legs, self.turns = self.curve.pieces, []
+        self.raw_to_leg = {i + 1: i for i in range(len(self.legs))}
 
     def _lanes(self, lanes):
         self.legs = [Leg(l.get("name", f"Lane {i + 1}"), l["from"], l["to"],
@@ -297,6 +328,8 @@ class Track:
 
     def path(self, step=2.0):
         """Closed racing line, starting at straight 1."""
+        if self.curve:
+            return np.c_[self.curve.at(np.arange(0, self.curve.lap - step / 2, step))]
         pts = []
 
         def line(a, b):
@@ -321,6 +354,25 @@ class Track:
     def lap(self):
         p = self.path()
         return float(np.hypot(*(np.roll(p, -1, 0) - p).T).sum())
+
+    def half_along(self, n, step):
+        """Half width of the lane at n points `step` ft apart from the start of the lap."""
+        if self.curve:
+            return self.curve.value(self.curve.hw, np.arange(n) * step)
+        return np.full(n, float(self.half))
+
+    def gap(self, x, z, berm=0.0):
+        """Feet from the edge of the riding lane to (x, z); below zero is on it. `berm` ft are taken off beside
+        a tight bend of a line, where the berm stands past the edge."""
+        if not hasattr(self, "_gap"):
+            p = self.path(2.0)
+            self._gap = p, self.half_along(len(p), 2.0)
+        p, hw = self._gap
+        d = np.hypot(p[:, 0] - x, p[:, 1] - z)
+        i = int(d.argmin())
+        if berm and self.curve and abs(self.curve.value(self.curve.K, 2.0 * i)) > 1 / 110:
+            return float(d[i] - hw[i] - berm)
+        return float(d[i] - hw[i])
 
 
 def dist_to(path, x, z):

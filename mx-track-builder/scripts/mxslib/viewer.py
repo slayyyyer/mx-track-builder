@@ -1,0 +1,71 @@
+"""The track viewer in `bin`: the same pictures as `preview.py`, drawn by the graphics card, and a window to fly around
+a track in. It only reads a track's files. Its source is in the repository's `viewer` folder."""
+import collections
+import os
+import subprocess
+import tempfile
+import time
+
+from .layout import PLUGIN, game_dir
+from .shapes import SpecError
+
+
+class Unavailable(Exception):
+    """The viewer cannot draw this here; `preview.py` may."""
+
+
+def exe():
+    p = os.environ.get("MXS_VIEWER") or os.path.join(PLUGIN, "bin", "mxs-view.exe")
+    if os.name != "nt" or not os.path.isfile(p):
+        raise Unavailable("the viewer is not here, or this is not Windows")
+    return p
+
+
+def command(what, folder, name, low_sun):
+    return [exe(), what, os.path.abspath(folder), "--name", name, "--game", game_dir()] + ["--low-sun"] * low_sun
+
+
+def why(text, code):
+    lines = [l for l in text.splitlines() if l.strip()]
+    return lines[-1].removeprefix("ERROR: ") if lines else f"the viewer stopped with code {code}"
+
+
+def stills(folder, shots, name, width=2048, low_sun=False):
+    """Draws each of `shots`, a picture's path for each view. Returns how many decals each missing picture left out."""
+    c = command("stills", folder, name, low_sun) + ["--width", str(width)]
+    for view, path in shots.items():
+        c += ["--view", view, path]
+    try:
+        r = subprocess.run(c, capture_output=True, encoding="utf-8", errors="replace", timeout=180)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Unavailable(str(e)) from None
+    if r.returncode:
+        raise Unavailable(why(r.stderr, r.returncode))
+    lost = collections.Counter()
+    for l in r.stdout.splitlines():
+        if l.startswith("lost "):
+            _, n, ref = l.split(" ", 2)
+            lost[ref] = int(n)
+    return lost
+
+
+def fly(folder, name, at=None, low_sun=False, wait=60):
+    """Opens the window and leaves it open. Returns once the track is showing in it."""
+    try:
+        c = command("fly", folder, name, low_sun) + ([] if at is None else ["--at", f"{at:g}"])
+        f, log = tempfile.mkstemp(prefix="mxs-view-", suffix=".log")
+        with open(f, "wb") as h:
+            p = subprocess.Popen(c, stdin=subprocess.DEVNULL, stdout=h, stderr=h,
+                                 creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
+    except (Unavailable, OSError) as e:
+        raise SpecError(f"cannot open the viewer: {e}. `preview` draws pictures instead") from None
+    end = time.time() + wait
+    while time.time() < end:
+        with open(log, encoding="utf-8", errors="replace") as h:
+            text = h.read()
+        if p.poll() is not None and p.returncode:
+            raise SpecError(f"the viewer closed: {why(text, p.returncode)}. `preview` draws pictures instead")
+        if "ready" in text.splitlines() or p.poll() is not None:
+            return
+        time.sleep(.1)
+    raise SpecError(f"the viewer is open but the track has not shown in {wait} seconds; see {log}")

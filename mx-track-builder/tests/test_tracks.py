@@ -558,8 +558,8 @@ class Artwork(Base):
             self.assertIn(text, str(e.exception))
 
 
-class Preview(Base):
-    """`preview` on a small made-up track: 128 ft square, with a round lap 40 ft from its middle."""
+class MadeUp(Base):
+    """A small made-up track: 128 ft square, with a round lap 40 ft from its middle."""
     EVEN = "sun_vector [ 0 1 0 ]\nsun_color [ 0 0 0 ]\nambient [ 1 1 1 ]\n"      # shows every colour as it is in its picture
     RED, GREEN, BLUE, WHITE, DIRT = (220, 0, 0), (0, 200, 0), (0, 0, 230), (255, 255, 255), (100, 80, 60)
 
@@ -581,6 +581,8 @@ class Preview(Base):
             Image.new("RGB", (32, 32), c).save(os.path.join(f, n + ".png"))
         return f
 
+
+class Preview(MadeUp):
     def scene(self, *a, **k):
         from mxslib.preview import Scene
         return Scene(self.track(*a, **k))
@@ -808,6 +810,101 @@ class Preview(Base):
                 preview(os.path.join(self.game, name), [view], self.dir, width=64)
             self.assertIn(text, str(e.exception))
         self.assertEqual([n for n in os.listdir(self.dir) if n.startswith("T_preview")], [])
+
+
+class Viewer(MadeUp):
+    """The viewer in `bin` against `preview.py`, on the same made-up tracks. Skipped where it cannot draw."""
+    def setUp(self):
+        super().setUp()
+        from mxslib import viewer
+        try:
+            viewer.stills(self.track(name="Try"), {"above": os.path.join(self.dir, "try.png")}, "Try", width=64)
+        except viewer.Unavailable as e:
+            self.skipTest(str(e))
+
+    def same(self, f, views, width=480, low=False, off=2.5):
+        from mxslib import viewer
+        from mxslib.preview import SIDES, Scene
+        name = os.path.basename(f)
+        shots = {v: os.path.join(self.dir, f"{name}-{v}.png") for v in views}
+        lost, s = viewer.stills(f, shots, name, width, low), Scene(f, low_sun=low)
+        for v, p in shots.items():
+            im = s.above(width) if v == "above" else s.look(*(s.side(v) if v in SIDES else s.spot(float(v))), size=(width, width * 9 // 16))
+            a, b = np.asarray(im).astype(int), np.asarray(Image.open(p)).astype(int)
+            with self.subTest(track=name, view=v):
+                self.assertEqual(a.shape, b.shape)
+                self.assertLess(np.abs(a - b).mean(), off)
+                self.assertLess((np.abs(a - b).max(-1) > 40).mean(), 0.02)       # edges are smoothed a little differently
+        return lost
+
+    def test_it_draws_what_the_slow_way_draws(self):
+        X, Z = np.meshgrid(np.arange(129.0), np.arange(129.0))
+        hills = 12 + 8 * np.sin(X / 11) * np.cos(Z / 17) + 6 * (np.hypot(X - 90, Z - 40) < 9)
+        sky = "".join(f"sky_{q} @Hills/sky_{q}.png\n" for q in "nesw")
+        f = self.track(["[40 80] 0.4 30 2 @Hills/four.png", "[90 40] 1.570796 20 .5 @Hills/four.png", "[60 60] -2 40 1 @Hills/half.png",
+                        "[64 100] 0 12 3 @Hills/red.png", "[60 90] 0 20 1 @Hills/half.png", "[60 60] 0 9 1 @Hills/gone.png"],
+                       hills, "sun_vector [ -1 .8 .5 ]\nsun_color [ .9 .8 .7 ]\nambient [ .3 .3 .4 ]\n" + sky, name="Hills",
+                       tiles="texture @Hills/dirt.png\naddtile\ntexture @Hills/green.png\n")
+        four = np.zeros((32, 64, 3), np.uint8)
+        four[:16, :32], four[:16, 32:], four[16:, :32], four[16:, 32:] = self.RED, self.GREEN, self.BLUE, self.WHITE
+        Image.fromarray(four).save(os.path.join(f, "four.png"))
+        Image.new("RGBA", (32, 32), (*self.GREEN, 128)).save(os.path.join(f, "half.png"))
+        T = np.zeros((64, 64), np.uint8)
+        T[10:30, 5:20] = 1
+        T.tofile(os.path.join(f, "tilemap"))
+        for q, c in zip("nesw", (self.RED, self.GREEN, self.BLUE, self.WHITE)):
+            a = np.zeros((64, 64, 3), np.uint8)
+            a[:, :32], a[:, 32:] = c, self.DIRT
+            Image.fromarray(a).save(os.path.join(f, f"sky_{q}.png"))
+        now = lambda: {n: game.digest(os.path.join(f, n)) for n in os.listdir(f)}
+        was = now()
+        self.assertEqual(dict(self.same(f, ["above", "south", "west", "north", "east", "30", "100", "170"])), {"Hills/gone.png": 1})
+        self.same(f, ["above", "100"], low=True)
+        self.assertEqual(now(), was)                 # it leaves the track alone
+
+    def test_it_finds_pictures_where_the_slow_way_does(self):
+        with open(os.path.join(self.game, "Packed.saf"), "wb") as h:      # another track, only there as an archive
+            Image.new("RGB", (32, 32), self.BLUE).save(os.path.join(self.dir, "blue.png"))
+            with open(os.path.join(self.dir, "blue.png"), "rb") as b:
+                data = b.read()
+            h.write(b"3 Packed/desc\n%d Packed/blue.png\n-\nabc" % len(data) + data)
+        self.same(self.track(["[64 64] 0 60 1 @Packed/blue.png"], name="Borrows", tiles="texture @Borrows/dirt.png\n"), ["above"])
+        aimx = os.path.join(self.dir, "aimx")
+        for root, name, colour in ((self.game, "T", self.RED), (aimx, "T", self.GREEN), (aimx, "T_backup_monday", self.BLUE)):
+            f = self.track(["[64 64] 0 60 1 @T/mark.png"], root=root, name=name)
+            Image.new("RGB", (32, 32), colour).save(os.path.join(f, "mark.png"))
+            self.same(f, ["above"])
+
+    def test_a_track_without_a_lap_shows_whole(self):
+        for name, gates in (("Loose", {"lap": ()}), ("Outside", {"deep": 80})):
+            f = self.track(["[8 8] 0 12 1 @T/red.png"], name=name, tiles=f"texture @{name}/dirt.png\n", **gates)
+            self.same(f, ["above", "south"])
+
+
+class ViewerFallback(MadeUp):
+    def test_the_slow_way_draws_when_the_viewer_cannot(self):
+        import contextlib
+        import io
+        import mxs
+        self.track()
+        broken = os.path.join(self.dir, "broken.exe")
+        with open(broken, "w") as h:
+            h.write("not a program")
+        for given, extra in ((os.path.join(self.dir, "none.exe"), []), (broken, []), ("", ["--no-gpu"])):
+            said, out = io.StringIO(), os.path.join(self.dir, f"out{len(given)}")
+            with mock.patch.dict(os.environ, MXS_VIEWER=given), contextlib.redirect_stdout(said), \
+                    mock.patch.object(sys, "argv", ["mxs.py", "preview", "T", "--view", "above", "--out", out, *extra]):
+                with self.assertRaises(SystemExit) as e:
+                    mxs.main()
+            self.assertEqual(e.exception.code, 0)
+            self.assertIn("without the graphics card", said.getvalue())
+            self.assertTrue(os.path.isfile(os.path.join(out, "T_preview_above.jpg")))
+
+    def test_the_window_says_why_it_cannot_open(self):
+        from mxslib import viewer
+        with mock.patch.dict(os.environ, MXS_VIEWER=os.path.join(self.dir, "none.exe")):
+            with self.assertRaisesRegex(SpecError, "cannot open the viewer"):
+                viewer.fly(self.track(), "T")
 
 
 class Scenery(Base):

@@ -1,0 +1,23 @@
+[package]
+name = "mxs-view"
+version = "0.1.0"
+edition = "2021"
+license-file = "../LICENSE"
+description = "Draws MX Simulator tracks on the graphics card: still pictures, or a window to fly around in"
+
+[dependencies]
+bytemuck = { version = "1", features = ["derive"] }
+egui = "0.31"
+egui-wgpu = "0.31"
+egui-winit = { version = "0.31", default-features = false }
+glam = { version = "0.29", features = ["bytemuck"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "pnm", "bmp", "tga", "webp"] }
+pollster = "0.4"
+rayon = "1"
+regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
+wgpu = "24"
+winit = "0.30"
+
+[profile.release]
+lto = "thin"
+strip = true

@@ -302,27 +302,30 @@ class Scene:
         return [(np.asarray(im), ahead, right) for im, ahead, right in sides if im]
 
 
+def named(views, out, name, low_sun=False):
+    """Each view by its usual name, and the picture it goes in. A place on the lap is its distance in feet."""
+    shots = {}
+    for v in (str(v).lower() for v in views):
+        if v != "above" and v not in SIDES:
+            try:
+                v = f"{float(v):g}"
+            except ValueError:
+                raise SpecError(f"no view called {v}; there is above, {', '.join(SIDES)}, or a distance into the lap "
+                                "in feet, as `measure` gives them") from None
+        file = v if v == "above" or v in SIDES else v + "ft"
+        shots[v] = os.path.join(out, f"{name}_preview_{file}{'_low_sun' if low_sun else ''}.jpg")
+    return shots
+
+
 def preview(folder, views, out, name=None, width=2048, low_sun=False):
     """Draws the track in `folder` once for each view: `above`, a side to see it from, or a distance into the lap in
     feet. With `low_sun` the light comes from low in the north-west, not from the track's own sun. Returns the
     pictures' paths and how many decals each missing picture left out."""
-    s, shots = Scene(folder, name, low_sun), {}
-    for v in map(str, views):
-        if v.lower() == "above":
-            shots["above"] = None
-        elif v.lower() in SIDES:
-            shots[v.lower()] = s.side(v.lower())
-        else:
-            try:
-                feet = float(v)
-            except ValueError:
-                raise SpecError(f"no view called {v}; there is above, {', '.join(SIDES)}, or a distance into the lap "
-                                "in feet, as `measure` gives them") from None
-            shots[f"{feet:g}ft"] = s.spot(feet)
+    s = Scene(folder, name, low_sun)
+    shots = named(views, out, s.name, low_sun)
+    cameras = {v: None if v == "above" else s.side(v) if v in SIDES else s.spot(float(v)) for v in shots}
     os.makedirs(out, exist_ok=True)
-    files = []
-    for v, camera in shots.items():
+    for v, camera in cameras.items():
         im = s.look(*camera, size=(width, width * 9 // 16)) if camera else s.above(width)
-        files.append(os.path.join(out, f"{s.name}_preview_{v}{'_low_sun' if low_sun else ''}.jpg"))
-        im.save(files[-1], quality=90, subsampling=0)
-    return files, collections.Counter(ref for ref in s.refs if s.sizes.get(ref, ref) is None)
+        im.save(shots[v], quality=90, subsampling=0)
+    return list(shots.values()), collections.Counter(ref for ref in s.refs if s.sizes.get(ref, ref) is None)

@@ -26,6 +26,7 @@ Claude Code fills in `${CLAUDE_PLUGIN_ROOT}`. In Codex, or wherever it still sho
 | `verify T.yaml` | Confirms the installed copy matches the build |
 | `loadtest T.yaml` | Opens the track until it has loaded (up to 2 minutes), reads the game's log, closes it |
 | `preview TRACK [--view VIEW ...] [--low-sun]` | Draws a track without opening the game: its height map with its decals on, in its own light, without trees, banners, other props or their shadows. TRACK is a built T.yaml, an installed track's name (this shows what the rider changed in the game's editor) or a track folder. VIEW is `above` (the whole map), `south`, `west`, `north` or `east` (the whole lap from that side), or feet into the lap for a close-up. `--low-sun` lights it from low in the north-west instead, which brings out jumps and ruts |
+| `fly TRACK [--at FEET] [--low-sun]` | Opens a window on the rider's screen to fly around the same view of the track, and leaves it open. TRACK is as for `preview`. It loads the track again by itself after every `build`, so one window serves a whole tuning session. Open it only when the rider wants to look around; to look yourself, use `preview` |
 | `compare A B ...` | How unlike tracks ride, pair by pair; names of installed tracks or built track files |
 
 ## Steps

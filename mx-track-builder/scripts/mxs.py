@@ -103,21 +103,44 @@ def built(a):
     return os.path.join(outdir(a), Track(a.track).name)
 
 
-def cmd_preview(a):
-    from mxslib.preview import preview
-    made = a.track.lower().endswith((".yaml", ".yml"))
-    src = built(a) if made else folder(a.track)
-    if made and not os.path.isdir(src):              # built beside its file, and --out is only for the pictures
+def shown(a):
+    """The folder to draw a track from, and what the track is called."""
+    if not a.track.lower().endswith((".yaml", ".yml")):
+        return folder(a.track), os.path.basename(os.path.normpath(a.track))
+    src = built(a)
+    if not os.path.isdir(src):                       # built beside its file, and --out is only for the pictures
         src = folder(a.track)
         if not os.path.isdir(src):
             raise SpecError(f"there is no {src} yet; run build first")
-    files, lost = preview(src, a.view, outdir(a) if made else os.path.abspath(a.out or "."),
-                          os.path.basename(src if made else os.path.normpath(a.track)), low_sun=a.low_sun)
+    return src, os.path.basename(src)
+
+
+def cmd_preview(a):
+    from mxslib import viewer
+    from mxslib.preview import named, preview
+    src, name = shown(a)
+    out = outdir(a) if a.track.lower().endswith((".yaml", ".yml")) else os.path.abspath(a.out or ".")
+    try:
+        if a.no_gpu:
+            raise viewer.Unavailable("--no-gpu was given")
+        shots = named(a.view, out, name, a.low_sun)
+        os.makedirs(out, exist_ok=True)
+        files, lost = list(shots.values()), viewer.stills(src, shots, name, low_sun=a.low_sun)
+    except viewer.Unavailable as e:
+        print(f"note     drawn the slow way, without the graphics card: {e}")
+        files, lost = preview(src, a.view, out, name, low_sun=a.low_sun)
     print(f"drew {src}")
     for f in files:
         print(f"picture {f}")
     for ref, n in lost.most_common():
         print(f"note     {n} decal(s) left out: {ref} is missing or damaged")
+
+
+def cmd_fly(a):
+    from mxslib import viewer
+    src, name = shown(a)
+    viewer.fly(src, name, a.at, a.low_sun)
+    print(f"showing {src} in a window. It loads the track again by itself after every change to that folder")
 
 
 def cmd_install(a):
@@ -178,6 +201,12 @@ def main():
     c.add_argument("--low-sun", action="store_true",
                    help="light it from low in the north-west, not with the track's own sun, so that jumps and ruts stand out")
     c.add_argument("--out", help="folder for the pictures (default: beside the track file, otherwise the current folder)")
+    c.add_argument("--no-gpu", action="store_true", help="draw it without the graphics card, which takes longer")
+    c = add("fly", cmd_fly, "open a window to fly around a track in, without opening the game", track=False)
+    c.add_argument("track", help="an installed track, a track folder, or a track file (.yaml) that has been built")
+    c.add_argument("--at", type=float, metavar="FEET", help="start at this distance into the lap (default: over the south side)")
+    c.add_argument("--low-sun", action="store_true", help="light it from low in the north-west; L in the window changes it")
+    c.add_argument("--out", help="for a track file: the folder it was built in, if not beside it")
     c = add("compare", lambda a: measure.compare([folder(n) for n in a.names]) and None,
             "how unlike installed tracks or built track files ride, pair by pair", track=False)
     c.add_argument("names", nargs="+")

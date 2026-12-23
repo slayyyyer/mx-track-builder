@@ -970,6 +970,33 @@ class Viewer(MadeUp):
             Image.new("RGB", (32, 32), colour).save(os.path.join(f, "mark.png"))
             self.same(f, ["above"])
 
+    def test_a_ride_is_saved_as_a_video(self):
+        from mxslib import viewer
+        def boxes(data):
+            i = 0
+            while i + 8 <= len(data):
+                n = int.from_bytes(data[i:i + 4], "big")
+                n, head = (int.from_bytes(data[i + 8:i + 16], "big"), 16) if n == 1 else (n or len(data) - i, 8)
+                yield data[i + 4:i + 8], data[i + head:i + n]
+                i += n
+        f, out, told = self.track(), os.path.join(self.dir, "ride.mp4"), []
+        self.assertEqual(viewer.film(f, "T", out, 20, .5, 640, tell=told.append), .5)
+        self.assertEqual((told[-1], told), (100, sorted(told)))
+        with open(out, "rb") as h:
+            moov = dict(boxes(dict(boxes(h.read()))[b"moov"]))
+        size = lambda b: int.from_bytes(b, "big")
+        head, track = moov[b"mvhd"], dict(boxes(moov[b"trak"]))[b"tkhd"]
+        self.assertEqual(head[0], 0)
+        self.assertAlmostEqual(size(head[16:20]) / size(head[12:16]), .5, delta=.02)
+        self.assertEqual((size(track[-8:-4]) >> 16, size(track[-4:]) >> 16), (640, 360))
+        with self.assertRaisesRegex(SpecError, "no lap to ride"):
+            viewer.film(self.track(name="Loose", lap=()), "Loose", os.path.join(self.dir, "none.mp4"))
+        with self.assertRaisesRegex(SpecError, "ft long"):
+            viewer.film(f, "T", os.path.join(self.dir, "none.mp4"), at=9999)
+        with self.assertRaisesRegex(SpecError, "multiple of 32"):
+            viewer.film(f, "T", os.path.join(self.dir, "none.mp4"), width=1000)
+        self.assertEqual([n for n in os.listdir(self.dir) if n.endswith(".mp4")], ["ride.mp4"])
+
     def test_a_track_without_a_lap_shows_whole(self):
         for name, gates in (("Loose", {"lap": ()}), ("Outside", {"deep": 80})):
             f = self.track(["[8 8] 0 12 1 @T/red.png"], name=name, tiles=f"texture @{name}/dirt.png\n", **gates)
@@ -1000,6 +1027,8 @@ class ViewerFallback(MadeUp):
         with mock.patch.dict(os.environ, MXS_VIEWER=os.path.join(self.dir, "none.exe")):
             with self.assertRaisesRegex(SpecError, "cannot open the viewer"):
                 viewer.fly(self.track(), "T")
+            with self.assertRaisesRegex(SpecError, "cannot make a video"):
+                viewer.film(os.path.join(self.game, "T"), "T", os.path.join(self.dir, "x.mp4"))
 
 
 class Scenery(Base):

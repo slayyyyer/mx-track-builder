@@ -996,6 +996,7 @@ dependencies = [
  "rayon",
  "regex",
  "wgpu",
+ "windows",
  "winit",
 ]
 

@@ -61,6 +61,7 @@ pub struct Shown<'a> {
     pub props: bool,
     pub speed: f64,
     pub ride: Option<(bool, f64, f64)>, // if it can be ridden: riding now, feet a second, times a rider's pace
+    pub filming: Option<u32>, // how much of a video is made, of 100
     pub note: &'a str,
 }
 
@@ -71,6 +72,8 @@ pub struct Ask {
     pub low: Option<bool>,
     pub props: Option<bool>,
     pub play: Option<bool>,
+    pub shot: bool,
+    pub film: bool,
 }
 
 fn fade(p: &Painter, r: Rect, top: Color32, bottom: Color32) {
@@ -216,34 +219,45 @@ pub fn show(ctx: &Context, s: &Shown) -> Ask {
     let end = all.right() - EDGE - speed.size().x;
     back.galley(pos2(end, mid - speed.size().y / 2.0), speed, ON_SAND);
     let mut x = all.left() + EDGE;
-    if s.ride.is_some() {
-        let r = Rect::from_min_size(pos2(x, mid - 14.0), vec2(82.0, 28.0));
-        Area::new(Id::new("play")).order(Order::Middle).fixed_pos(r.min).constrain(false).show(ctx, |ui| {
+    let mut dark = |id: &str, text: &str, mark: Option<bool>| {
+        let line = back.layout_no_wrap(text.into(), font("bold", 14.0), Color32::PLACEHOLDER);
+        let left = if mark.is_some() { 29.0 } else { 12.0 };
+        let r = Rect::from_min_size(pos2(x, mid - 14.0), vec2(left + line.size().x.max(if mark.is_some() { 41.0 } else { 0.0 }) + 12.0, 28.0));
+        if r.right() > end - 12.0 {
+            return false;
+        }
+        x = r.right() + 6.0;
+        Area::new(Id::new(id)).order(Order::Middle).fixed_pos(r.min).constrain(false).show(ctx, |ui| {
             let (_, got) = ui.allocate_exact_size(r.size(), Sense::click());
             let (ground, ink) = if got.hovered() { (PINK, ON_PINK) } else { (NIGHT, INK) };
             let r = if got.is_pointer_button_down_on() { r.translate(vec2(0.0, 1.0)) } else { r };
             let (p, c) = (ui.painter(), pos2(r.left() + 17.0, r.center().y));
             p.rect_filled(r, RADIUS, ground);
-            if playing {
+            if mark == Some(true) {
                 for x in [-3.0, 3.0] {
                     p.rect_filled(Rect::from_center_size(c + vec2(x, 0.0), vec2(3.0, 10.0)), 0.0, ink);
                 }
-            } else {
+            } else if mark.is_some() {
                 p.add(Shape::convex_polygon(vec![c + vec2(5.0, 0.0), c + vec2(-4.0, 5.5), c + vec2(-4.0, -5.5)], ink, Stroke::NONE));
             }
-            p.text(pos2(r.left() + 29.0, r.center().y), Align2::LEFT_CENTER, if playing { "Pause" } else { "Play" }, font("bold", 14.0), ink);
-            if got.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-                ask.play = Some(!playing);
-            }
-        });
-        x = r.right() + 24.0;
-    }
-    let keys: &[(&str, &str)] = if playing {
-        &[("Space", "pause"), ("Hold mouse", "look aside"), ("Wheel", "pace"), ("W A S D", "fly off"), ("P", "props"), ("L", "low sun"), ("H", "hide all this")]
-    } else {
-        &[("Space", "play"), ("Hold mouse", "look"), ("W A S D", "fly"), ("Q E", "down, up"), ("Shift", "faster"), ("Wheel", "speed"), ("P", "props"), ("L", "low sun"), ("H", "hide all this")]
+            p.galley(pos2(r.left() + left, r.center().y - line.size().y / 2.0), line, ink);
+            got.on_hover_cursor(CursorIcon::PointingHand).clicked()
+        }).inner
     };
-    for &(key, does) in &keys[(s.ride.is_none() as usize)..] {
+    if s.ride.is_some() && dark("play", if playing { "Pause" } else { "Play" }, Some(playing)) {
+        ask.play = Some(!playing);
+    }
+    ask.shot = dark("shot", "Screenshot", None);
+    if s.ride.is_some() {
+        ask.film = dark("film", &s.filming.map_or("Save video".into(), |n| format!("Stop video, {n}%")), None);
+    }
+    x += 18.0;
+    let keys: &[(&str, &str)] = if playing {
+        &[("Space", "pause"), ("Hold mouse", "look aside"), ("Wheel", "pace"), ("W A S D", "fly off"), ("C", "screenshot"), ("V", "video"), ("H", "hide all this"), ("P", "props"), ("L", "low sun")]
+    } else {
+        &[("Space", "play"), ("Hold mouse", "look"), ("W A S D", "fly"), ("Q E", "down, up"), ("Shift", "faster"), ("Wheel", "speed"), ("C", "screenshot"), ("V", "video"), ("H", "hide all this"), ("P", "props"), ("L", "low sun")]
+    };
+    for &(key, does) in keys.iter().filter(|k| s.ride.is_some() || !["Space", "V"].contains(&k.0)) {
         let key = back.layout_no_wrap(key.into(), font("bold", 14.0), ON_SAND);
         let does = back.layout_no_wrap(does.into(), font("regular", 14.0), ON_SAND);
         let (a, b) = (key.size(), does.size());
@@ -282,7 +296,7 @@ mod tests {
         fn does(&mut self, events: Vec<Event>) -> Ask {
             let mut ask = Ask::default();
             let input = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 760.0))), events, ..Default::default() };
-            let shown = Shown { name: "Test", ready: true, hills: &self.hills, at: self.at, dot: None, low: false, props: true, speed: 120.0, ride: (!self.hills.is_empty()).then_some((false, 60.0, 1.0)), note: "" };
+            let shown = Shown { name: "Test", ready: true, hills: &self.hills, at: self.at, dot: None, low: false, props: true, speed: 120.0, ride: (!self.hills.is_empty()).then_some((false, 60.0, 1.0)), filming: None, note: "" };
             let _ = self.ctx.run(input, |ctx| ask = show(ctx, &shown));
             self.at = ask.feet.unwrap_or(self.at);
             ask
@@ -338,6 +352,16 @@ mod tests {
         m.to(60.0, 740.0);
         m.press(60.0, 740.0, true);
         assert_eq!(m.press(60.0, 740.0, false).play, Some(true));
+        let mut band = Vec::new();
+        for x in (150..500).step_by(8) {
+            m.to(x as f32, 740.0);
+            m.press(x as f32, 740.0, true);
+            let a = m.press(x as f32, 740.0, false);
+            band.extend(a.shot.then_some("shot"));
+            band.extend(a.film.then_some("film"));
+        }
+        band.dedup();
+        assert_eq!(band, ["shot", "film"]);
         m.to(500.0, 300.0);
         assert!(!m.ctx.wants_pointer_input());
         m.press(500.0, 300.0, true);

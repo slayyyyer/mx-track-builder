@@ -8,7 +8,7 @@ A plugin for Claude Code and Codex that makes MX Simulator tracks, supercross an
 
 To see a track without opening the game, ask for a preview. It draws the height map with its decals and props on, in the track's own light or under a low sun that brings out the jumps, for a track you are building or any you have installed: the whole map from above, the whole lap from one side, or a close-up of any spot. Shadows of trees, banners and other objects are left out.
 
-Or ask to fly around it: that opens a window with the same view of the track, where you go anywhere, jump along the lap and switch the low sun and the props on and off. Its play button rides the lap for you at a race pace, over the jumps as they would throw you. It loads the track again after every rebuild. Previews and the window use the graphics card; without one that can, previews are still drawn, only slower.
+Or ask to fly around it: that opens a window with the same view of the track, where you go anywhere, jump along the lap and switch the low sun and the props on and off. Its play button rides the lap for you at a race pace, over the jumps as they would throw you. C saves a screenshot to your Pictures folder, and V saves a video of the whole lap to your Videos folder while you go on looking around. Or ask for a video of a lap, or of some seconds of it. It loads the track again after every rebuild. Previews and the window use the graphics card; without one that can, previews are still drawn, only slower.
 
 Sizes come from measuring real tracks, and every build is checked for blocked lanes, missing files, steps in the ground and whoops too steep to skim.
 

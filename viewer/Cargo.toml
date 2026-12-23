@@ -16,6 +16,7 @@ pollster = "0.4"
 rayon = "1"
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
 wgpu = "24"
+windows = { version = "0.58", features = ["Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_UI_Shell"] }
 winit = "0.30"
 
 [profile.release]

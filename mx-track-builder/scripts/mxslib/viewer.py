@@ -50,6 +50,28 @@ def stills(folder, shots, name, width=2048, low_sun=False):
     return lost["lost"], lost["gone"]
 
 
+def film(folder, name, path, at=0, seconds=None, width=1920, low_sun=False, tell=lambda percent: None):
+    """Rides the lap into an MP4 at `path`: once round from `at` feet, or only so many `seconds` of it. Returns how many
+    seconds the video lasts."""
+    try:
+        c = command("video", folder, name, low_sun) + ["--to", os.path.abspath(path), "--at", f"{at:g}", "--width", str(width)]
+        c += [] if seconds is None else ["--seconds", f"{seconds:g}"]
+        with subprocess.Popen(c, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace") as p:
+            text, long = "", None
+            for l in p.stdout:
+                if l.startswith("at "):
+                    tell(int(l[3:]))
+                elif l.startswith("video "):
+                    long = float(l.split(" ", 2)[1])
+                else:
+                    text += l
+    except (Unavailable, OSError) as e:
+        raise SpecError(f"cannot make a video: {e}") from None
+    if p.returncode or long is None:
+        raise SpecError(f"no video was made: {why(text, p.returncode)}")
+    return long
+
+
 def fly(folder, name, at=None, low_sun=False, play=False, wait=60):
     """Opens the window and leaves it open. Returns once the track is showing in it."""
     try:

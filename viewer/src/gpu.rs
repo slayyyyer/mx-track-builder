@@ -572,28 +572,108 @@ impl Renderer {
         let big = g.texture(bw, bh, 1, 1, PAINT, TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC);
         let mut e = self.begin();
         self.draw(&mut e, s, c.as_ref().map(|c| &c.0), near.is_some(), &big.create_view(&Default::default()), &self.target(bw, bh));
-        let row = (bw * 4).next_multiple_of(COPY_BYTES_PER_ROW_ALIGNMENT);
-        let out = g.device.create_buffer(&BufferDescriptor {
-            label: None, size: row as u64 * bh as u64, usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ, mapped_at_creation: false,
-        });
-        e.copy_texture_to_buffer(big.as_image_copy(),
-            TexelCopyBufferInfo { buffer: &out, layout: TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None } }, big.size());
-        g.queue.submit([e.finish()]);
-        let (tx, rx) = std::sync::mpsc::channel();
-        out.slice(..).map_async(MapMode::Read, move |r| drop(tx.send(r)));
-        g.device.poll(Maintain::Wait);
-        rx.recv().map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
-        let data = out.slice(..).get_mapped_range();
-        let mut px = vec![0u8; (w * h * 3) as usize];
-        px.par_chunks_mut(w as usize * 3).enumerate().for_each(|(j, line)| {
-            let (a, b) = (&data[2 * j * row as usize..], &data[(2 * j + 1) * row as usize..]);
-            for (i, o) in line.iter_mut().enumerate() {
-                let k = i / 3 * 8 + i % 3;
-                *o = ((a[k] as u32 + a[k + 4] as u32 + b[k] as u32 + b[k + 4] as u32 + 2) / 4) as u8;
-            }
-        });
+        let px = self.read(e, &big, |data, row| {
+            let mut px = vec![0u8; (w * h * 3) as usize];
+            px.par_chunks_mut(w as usize * 3).enumerate().for_each(|(j, line)| {
+                let (a, b) = (&data[2 * j * row..], &data[(2 * j + 1) * row..]);
+                for (i, o) in line.iter_mut().enumerate() {
+                    let k = i / 3 * 8 + i % 3;
+                    *o = ((a[k] as u32 + a[k + 4] as u32 + b[k] as u32 + b[k + 4] as u32 + 2) / 4) as u8;
+                }
+            });
+            px
+        })?;
         image::RgbImage::from_raw(w, h, px).ok_or("the picture came out the wrong size".into())
     }
+
+    /// What the window shows, without the panel over it.
+    pub fn snap(&self, s: &Scene, c: &Camera, w: u32, h: u32) -> Res<image::RgbImage> {
+        let t = self.gpu.texture(w, h, 1, 1, self.format, TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC);
+        let mut e = self.begin();
+        self.draw(&mut e, s, Some(c), true, &t.create_view(&Default::default()), &self.target(w, h));
+        let blue = matches!(self.format, TextureFormat::Bgra8Unorm | TextureFormat::Bgra8UnormSrgb);
+        let px = self.read(e, &t, |data, row| {
+            data.chunks(row).flat_map(|l| l[..w as usize * 4].chunks_exact(4))
+                .flat_map(|p| if blue { [p[2], p[1], p[0]] } else { [p[0], p[1], p[2]] }).collect()
+        })?;
+        image::RgbImage::from_raw(w, h, px).ok_or("the picture came out the wrong size".into())
+    }
+
+    /// Finishes these orders, and hands over the picture they made and the bytes from one row to the next.
+    fn read<T>(&self, mut e: CommandEncoder, t: &Texture, f: impl FnOnce(&[u8], usize) -> T) -> Res<T> {
+        let mut out = self.fetch(&mut e, t, None);
+        out.sent = Some(self.gpu.queue.submit([e.finish()]));
+        self.got(&out, f)
+    }
+
+    fn fetch(&self, e: &mut CommandEncoder, t: &Texture, again: Option<Fetch>) -> Fetch {
+        let row = (t.width() * t.format().block_copy_size(None).unwrap()).next_multiple_of(COPY_BYTES_PER_ROW_ALIGNMENT);
+        let out = again.unwrap_or_else(|| Fetch { row, sent: None, data: self.gpu.device.create_buffer(&BufferDescriptor {
+            label: None, size: row as u64 * t.height() as u64, usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ, mapped_at_creation: false,
+        }) });
+        e.copy_texture_to_buffer(t.as_image_copy(),
+            TexelCopyBufferInfo { buffer: &out.data, layout: TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None } }, t.size());
+        out
+    }
+
+    fn got<T>(&self, b: &Fetch, f: impl FnOnce(&[u8], usize) -> T) -> Res<T> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        b.data.slice(..).map_async(MapMode::Read, move |r| drop(tx.send(r)));
+        self.gpu.device.poll(b.sent.clone().map_or(Maintain::Wait, Maintain::WaitForSubmissionIndex));
+        rx.recv().map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
+        let done = f(&b.data.slice(..).get_mapped_range(), b.row as usize);
+        b.data.unmap();
+        Ok(done)
+    }
+
+    /// Draws what each camera sees, and hands the pictures over in turn as `film.wgsl` lays them out, with the bytes from
+    /// one row to the next. The graphics card draws the next ones meanwhile.
+    pub fn film(&self, s: &mut Scene, cameras: impl Iterator<Item = Camera>, w: u32, h: u32, mut each: impl FnMut(&[u8], usize) -> Res<()>) -> Res<()> {
+        let (g, d) = (&self.gpu, &self.gpu.device);
+        if 2 * w > d.limits().max_texture_dimension_2d {
+            return Err(format!("a video {w} pixels wide is more than this graphics card can draw"));
+        }
+        let module = d.create_shader_module(include_wgsl!("film.wgsl"));
+        let turn = d.create_render_pipeline(&RenderPipelineDescriptor {
+            label: Some("film"), layout: None, primitive: Default::default(), depth_stencil: None, multisample: Default::default(), multiview: None, cache: None,
+            vertex: VertexState { module: &module, entry_point: Some("film_v"), compilation_options: Default::default(), buffers: &[] },
+            fragment: Some(FragmentState { module: &module, entry_point: Some("film_f"), compilation_options: Default::default(),
+                targets: &[Some(TextureFormat::R8Unorm.into())] }),
+        });
+        let big = g.texture(2 * w, 2 * h, 1, 1, self.format, TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING);
+        let small = g.texture(w, h * 3 / 2, 1, 1, TextureFormat::R8Unorm, TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC);
+        let (big, to, deep) = (big.create_view(&Default::default()), small.create_view(&Default::default()), self.target(2 * w, 2 * h));
+        let from = d.create_bind_group(&BindGroupDescriptor { label: None, layout: &turn.get_bind_group_layout(0),
+            entries: &[BindGroupEntry { binding: 0, resource: BindingResource::TextureView(&big) }] });
+        let mut on = std::collections::VecDeque::<Fetch>::new();
+        for c in cameras {
+            let free = if on.len() < 3 { None } else {
+                let b = on.pop_front().unwrap();
+                self.got(&b, &mut each)??;
+                Some(b)
+            };
+            self.focus(s, Some(ahead_of(&c)));
+            let mut e = self.begin();
+            self.draw(&mut e, s, Some(&c), true, &big, &deep);
+            {
+                let mut p = pass(&mut e, &to, LoadOp::Clear(Color::BLACK));
+                p.set_pipeline(&turn);
+                p.set_bind_group(0, &from, &[]);
+                p.draw(0..3, 0..1);
+            }
+            let mut b = self.fetch(&mut e, &small, free);
+            b.sent = Some(g.queue.submit([e.finish()]));
+            on.push_back(b);
+        }
+        on.iter().try_for_each(|b| self.got(b, &mut each)?)
+    }
+}
+
+/// A picture on its way back from the graphics card.
+struct Fetch {
+    data: Buffer,
+    row: u32, // bytes
+    sent: Option<SubmissionIndex>,
 }
 
 pub struct Target {

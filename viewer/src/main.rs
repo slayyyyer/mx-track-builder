@@ -1,6 +1,7 @@
 //! Draws MX Simulator tracks on the graphics card. The plugin's `mxs.py` starts it; it can also be run by hand.
 mod app;
 mod gpu;
+mod movie;
 mod props;
 mod ride;
 mod track;
@@ -13,7 +14,8 @@ use gpu::{Gpu, Renderer};
 use track::{Camera, Res, Track};
 
 const HELP: &str = "mxs-view stills FOLDER --view VIEW PICTURE.jpg [--view ...] [--width 2048] [common]
-mxs-view fly FOLDER [--at FEET] [--play] [common]
+mxs-view video FOLDER --to VIDEO.mp4 [--at FEET] [--seconds N] [--width 1920] [common]
+mxs-view fly FOLDER [--at FEET] [--play] [--saves FOLDER] [common]
 mxs-view speed FOLDER [common]
   VIEW is above, south, west, north, east, or feet into the lap
   common: --name NAME  what the track calls itself   --game FOLDER  where installed tracks are
@@ -26,7 +28,10 @@ struct Args {
     game: PathBuf,
     low: bool,
     views: Vec<(String, PathBuf)>,
-    width: u32,
+    width: Option<u32>,
+    to: Option<PathBuf>,
+    seconds: Option<f64>,
+    saves: Option<PathBuf>,
     at: Option<f64>,
     play: bool,
     props: bool,
@@ -37,7 +42,7 @@ fn args(mut a: impl Iterator<Item = String>) -> Res<(String, Args)> {
     let game = std::env::var_os("MXS_DIR").filter(|d| !d.is_empty()).map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("MX Simulator"));
     let name = folder.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    let mut out = Args { folder, name, game, low: false, views: vec![], width: 2048, at: None, play: false, props: true };
+    let mut out = Args { folder, name, game, low: false, views: vec![], width: None, to: None, seconds: None, saves: None, at: None, play: false, props: true };
     while let Some(k) = a.next() {
         let mut next = || a.next().ok_or(format!("{k} needs something after it"));
         match k.as_str() {
@@ -47,7 +52,10 @@ fn args(mut a: impl Iterator<Item = String>) -> Res<(String, Args)> {
             "--play" => out.play = true,
             "--low-sun" => out.low = true,
             "--view" => out.views.push((next()?, next()?.into())),
-            "--width" => out.width = next()?.parse().ok().filter(|w| (16..=8192).contains(w)).ok_or("--width is a number from 16 to 8192")?,
+            "--width" => out.width = Some(next()?.parse().ok().filter(|w| (16..=8192).contains(w)).ok_or("--width is a number from 16 to 8192")?),
+            "--to" => out.to = Some(next()?.into()),
+            "--saves" => out.saves = Some(next()?.into()),
+            "--seconds" => out.seconds = Some(next()?.parse().ok().filter(|s| (0.1..=3600.0).contains(s)).ok_or("--seconds is a number from 0.1 to 3600")?),
             "--at" => out.at = Some(next()?.parse().map_err(|_| "--at is a number of feet")?),
             _ => return Err(format!("{k} is not something this knows\n{HELP}")),
         }
@@ -67,6 +75,7 @@ fn stills(a: Args) -> Res<()> {
     println!("on {}", r.gpu.name());
     let mut s = r.scene(track, a.low)?;
     println!("ready {:.2}", start.elapsed().as_secs_f64());
+    let width = a.width.unwrap_or(2048);
     for (view, path) in &a.views {
         let camera = match (view.as_str(), side(view)) {
             ("above", _) => None,
@@ -76,8 +85,8 @@ fn stills(a: Args) -> Res<()> {
                 Some((c, Some(at)))
             }
         };
-        let tall = if camera.is_some() { a.width * 9 / 16 } else { a.width };
-        let im = r.still(&mut s, camera, a.width, tall)?;
+        let tall = if camera.is_some() { width * 9 / 16 } else { width };
+        let im = r.still(&mut s, camera, width, tall)?;
         let save = || -> Result<(), Box<dyn std::error::Error>> {
             if path.extension().is_some_and(|e| e == "png") {
                 return Ok(im.save(path)?);
@@ -95,6 +104,52 @@ fn stills(a: Args) -> Res<()> {
         println!("gone {n} {name}");
     }
     println!("done {:.2}", start.elapsed().as_secs_f64());
+    Ok(())
+}
+
+/// Rides the lap, or some seconds of it, into a video.
+fn video(a: Args) -> Res<()> {
+    let to = a.to.ok_or("video needs --to VIDEO.mp4")?;
+    let w = a.width.unwrap_or(1920);
+    if w % 32 != 0 || !(320..=3840).contains(&w) {
+        return Err("a video's width is 320 to 3840 and a multiple of 32, such as 1280, 1920 or 2560".into());
+    }
+    let h = w * 9 / 16;
+    let (gpu, track) = rayon::join(|| Gpu::new(&wgpu::Instance::new(&Default::default()), None), || Track::load(&a.folder, &a.name, &a.game, a.props));
+    let r = Renderer::new(gpu?, wgpu::TextureFormat::Rgba8Unorm, 1);
+    println!("on {}", r.gpu.name());
+    let mut s = r.scene(track?, a.low)?;
+    let ride = s.track.lap.as_ref().and_then(|l| ride::Ride::new(l, |p| s.track.height(p))).ok_or("it has no lap to ride")?;
+    let (lap, start) = (ride.len() as f64, a.at.unwrap_or(0.0));
+    if !(0.0..lap).contains(&start) {
+        return Err(format!("the lap is {lap} ft long, so {start} is not on it"));
+    }
+    let (mut places, mut feet) = (Vec::new(), start);
+    while a.seconds.map_or(feet < start + lap, |s| (places.len() as f64) < s * movie::RATE as f64) {
+        places.push(feet);
+        feet += ride.speed(feet) / movie::RATE as f64;
+    }
+    let part = movie::part(&to);
+    let done = (|| {
+        let mut m = movie::Movie::new(&part, w, h)?;
+        let (mut n, mut said) = (0, usize::MAX);
+        r.film(&mut s, places.iter().map(|&f| ride.camera(f)), w, h, |data, row| {
+            m.add(data, row)?;
+            n += 1;
+            if n * 100 / places.len() != said {
+                said = n * 100 / places.len();
+                println!("at {said}");
+            }
+            Ok(())
+        })?;
+        m.finish()?;
+        std::fs::rename(&part, &to).map_err(|e| format!("{}: {e}", to.display()))
+    })();
+    if done.is_err() {
+        drop(std::fs::remove_file(&part));
+    }
+    done?;
+    println!("video {:.1} {}", places.len() as f64 / movie::RATE as f64, to.display());
     Ok(())
 }
 
@@ -136,8 +191,9 @@ fn speed(a: Args) -> Res<()> {
 fn main() {
     let done = args(std::env::args().skip(1)).and_then(|(what, a)| match what.as_str() {
         "stills" => stills(a),
+        "video" => video(a),
         "speed" => speed(a),
-        "fly" => app::fly(a.folder, a.name, a.game, a.low, a.at, a.play, a.props),
+        "fly" => app::fly(a.folder, a.name, a.game, a.low, a.at, a.play, a.props, a.saves),
         _ => Err(HELP.into()),
     });
     if let Err(e) = done {

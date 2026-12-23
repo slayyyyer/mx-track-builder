@@ -1,7 +1,10 @@
 //! A window to fly around a track in. It draws only when something changes, and loads the track again when its files do.
 use std::collections::HashSet;
+use std::io::{BufRead, BufReader, Read};
+use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
-use std::sync::mpsc::{channel, Receiver};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -16,6 +19,7 @@ use winit::platform::windows::{Color as Shade, WindowAttributesExtWindows};
 use winit::window::{CursorGrabMode, Icon, Theme, Window, WindowAttributes, WindowId};
 
 use crate::gpu::{ahead_of, Gpu, Renderer, Scene, Target};
+use crate::movie::{part, place};
 use crate::ride::Ride;
 use crate::track::{stamp, Camera, Res, Room, Track};
 use crate::ui;
@@ -54,6 +58,19 @@ struct Shown {
     paint: egui_wgpu::Renderer,
 }
 
+/// A video being made by another of this program, so that the window stays free.
+struct Filming {
+    by: Child,
+    to: PathBuf,
+    done: u32, // of 100
+}
+
+enum News {
+    At(u32),
+    Filmed(Res<PathBuf>),
+    Shot(Res<PathBuf>),
+}
+
 struct App {
     from: Source,
     shown: Option<Shown>,
@@ -80,20 +97,24 @@ struct App {
     playing: bool,
     pace: f64,           // times as fast as a rider goes
     glance: (f64, f64),  // degrees looked aside while riding
+    saves: Option<PathBuf>,
+    filming: Option<Filming>,
+    news: (Sender<News>, Receiver<News>),
     failed: Option<String>,
 }
 
-pub fn fly(folder: PathBuf, name: String, game: PathBuf, low: bool, at: Option<f64>, play: bool, props: bool) -> Res<()> {
+pub fn fly(folder: PathBuf, name: String, game: PathBuf, low: bool, at: Option<f64>, play: bool, props: bool, saves: Option<PathBuf>) -> Res<()> {
     let from = Source { folder, name, game };
     let drawn = stamp(&from.folder);
     let mut app = App {
         loading: Some(from.load()), from, shown: None, scene: None,
         camera: Camera { eye: DVec3::ZERO, yaw: 0.0, pitch: 0.0, fov: 62.0 },
         low, at: at.unwrap_or(0.0), start: at, speed: 120.0, held: HashSet::new(), turning: false, seen: drawn.clone(), drawn,
-        looked: Instant::now(), last: Instant::now(), ui_at: None, note: "Loading the track".into(), until: None, hills: vec![], hidden: false, props, ride: None, playing: play, pace: 1.0, glance: (0.0, 0.0), failed: None,
+        looked: Instant::now(), last: Instant::now(), ui_at: None, note: "Loading the track".into(), until: None, hills: vec![], hidden: false, props, ride: None, playing: play, pace: 1.0, glance: (0.0, 0.0), saves, filming: None, news: channel(), failed: None,
     };
     let events = EventLoop::new().map_err(|e| e.to_string())?;
     events.run_app(&mut app).map_err(|e| e.to_string())?;
+    app.stop_filming();
     app.failed.map_or(Ok(()), Err)
 }
 
@@ -139,6 +160,95 @@ impl App {
         self.playing = on && self.ride.is_some();
         (self.glance, self.last) = ((0.0, 0.0), Instant::now());
         self.redraw();
+    }
+
+    fn say(&mut self, note: String) {
+        self.note = note;
+        self.until = Some(Instant::now() + Duration::from_secs(8));
+        self.redraw();
+    }
+
+    /// Saves what the window shows, without the panel.
+    fn shoot(&mut self) {
+        let (Some(s), Some(w)) = (&self.scene, &self.shown) else { return };
+        let got = w.r.snap(s, &self.camera, w.config.width, w.config.height)
+            .and_then(|im| Ok((im, place(self.saves.as_deref(), false, &self.from.name)?)));
+        match got {
+            Ok((im, to)) => {
+                let tell = self.news.0.clone();
+                // packing it takes a moment, and the ride goes on
+                std::thread::spawn(move || drop(tell.send(News::Shot(im.save(&to).map(|_| to).map_err(|e| e.to_string())))));
+            }
+            Err(e) => self.say(format!("No screenshot: {e}")),
+        }
+    }
+
+    /// Starts saving a lap as a video, or stops and throws away what there is of it.
+    fn film(&mut self) {
+        if self.filming.is_some() {
+            self.stop_filming();
+            return self.say("Video stopped, nothing saved".into());
+        }
+        if self.ride.is_none() {
+            return;
+        }
+        let start = || -> Res<Filming> {
+            let to = place(self.saves.as_deref(), true, &self.from.name)?;
+            let mut c = Command::new(std::env::current_exe().map_err(|e| e.to_string())?);
+            c.arg("video").arg(&self.from.folder).arg("--name").arg(&self.from.name).arg("--game").arg(&self.from.game).arg("--to").arg(&to);
+            c.args(self.low.then_some("--low-sun")).args((!self.props).then_some("--no-props"));
+            let mut by = c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).creation_flags(0x0800_0000) // no console window
+                .spawn().map_err(|e| e.to_string())?;
+            let (out, mut err, tell, path) = (by.stdout.take().unwrap(), by.stderr.take().unwrap(), self.news.0.clone(), to.clone());
+            std::thread::spawn(move || {
+                let mut whole = false;
+                for l in BufReader::new(out).lines().map_while(Result::ok) {
+                    if let Some(n) = l.strip_prefix("at ").and_then(|n| n.parse().ok()) {
+                        drop(tell.send(News::At(n)));
+                    }
+                    whole |= l.starts_with("video ");
+                }
+                let mut why = String::new();
+                drop(err.read_to_string(&mut why));
+                let why = why.trim().lines().last().unwrap_or("it stopped").trim_start_matches("ERROR: ").to_string();
+                drop(tell.send(News::Filmed(if whole { Ok(path) } else { Err(why) })));
+            });
+            Ok(Filming { by, to, done: 0 })
+        };
+        match start() {
+            Ok(f) => self.filming = Some(f),
+            Err(e) => self.say(format!("No video: {e}")),
+        }
+        self.redraw();
+    }
+
+    fn stop_filming(&mut self) {
+        if let Some(mut f) = self.filming.take() {
+            drop(f.by.kill());
+            drop(f.by.wait());
+            drop(std::fs::remove_file(part(&f.to)));
+            self.news = channel(); // what it still had to say is about a video that is gone
+        }
+    }
+
+    fn hear(&mut self) {
+        while let Ok(n) = self.news.1.try_recv() {
+            match n {
+                News::At(n) => {
+                    if let Some(f) = &mut self.filming {
+                        f.done = n;
+                    }
+                    self.redraw();
+                }
+                News::Filmed(got) => {
+                    if let Some(mut f) = self.filming.take() {
+                        drop(f.by.wait());
+                    }
+                    self.say(got.map_or_else(|e| format!("No video: {e}"), |p| format!("Saved {}", p.display())));
+                }
+                News::Shot(got) => self.say(got.map_or_else(|e| format!("No screenshot: {e}"), |p| format!("Saved {}", p.display()))),
+            }
+        }
     }
 
     /// Moves the flag, and the camera to it.
@@ -321,7 +431,7 @@ impl App {
         let mut ask = ui::Ask::default();
         let shown = ui::Shown {
             name: &self.from.name, ready: self.scene.is_some(), hills: &self.hills, at: self.at, dot: self.dot(w.config.width, w.config.height),
-            low: self.low, props: self.props, speed: self.speed, ride: self.ride.as_ref().map(|r| (self.playing, r.speed(self.at) * self.pace, self.pace)), note: &self.note,
+            low: self.low, props: self.props, speed: self.speed, ride: self.ride.as_ref().map(|r| (self.playing, r.speed(self.at) * self.pace, self.pace)), filming: self.filming.as_ref().map(|f| f.done), note: &self.note,
         };
         let hidden = self.hidden && self.scene.is_some();
         let out = ctx.run(input, |ctx| if !hidden { ask = ui::show(ctx, &shown) });
@@ -371,6 +481,12 @@ impl App {
         }
         if let Some(low) = ask.low {
             self.sun(low);
+        }
+        if ask.shot {
+            self.shoot();
+        }
+        if ask.film {
+            self.film();
         }
         if moving || asked {
             self.redraw();
@@ -435,6 +551,12 @@ impl ApplicationHandler for App {
                     if k == KeyCode::KeyP && !event.repeat {
                         self.stand(!self.props);
                     }
+                    if k == KeyCode::KeyC && !event.repeat {
+                        self.shoot();
+                    }
+                    if k == KeyCode::KeyV && !event.repeat {
+                        self.film();
+                    }
                     if k == KeyCode::KeyH && !event.repeat {
                         self.hidden = !self.hidden;
                     }
@@ -483,6 +605,7 @@ impl ApplicationHandler for App {
                 self.redraw();
             }
             self.watch();
+            self.hear();
         }
         if self.failed.is_some() {
             return el.exit();

@@ -138,6 +138,18 @@ def cmd_preview(a):
         print(f"note     {n} prop(s) left out: {ref} is missing or damaged")
 
 
+def cmd_video(a):
+    from mxslib import viewer
+    src, name = shown(a)
+    out = outdir(a) if a.track.lower().endswith((".yaml", ".yml")) else os.path.abspath(a.out or ".")
+    os.makedirs(out, exist_ok=True)
+    part = f"_{a.at:g}ft" * (a.at > 0) + (f"_{a.seconds:g}s" if a.seconds else "")
+    path = os.path.join(out, f"{name}_lap{part}{'_low_sun' * a.low_sun}.mp4")
+    long = viewer.film(src, name, path, a.at, a.seconds, a.width, a.low_sun, lambda n: n % 10 or print(f"{n}%", flush=True))
+    print(f"filmed {src}, {long:.1f} s")
+    print(f"video {path}")
+
+
 def cmd_fly(a):
     from mxslib import viewer
     src, name = shown(a)
@@ -204,6 +216,13 @@ def main():
                    help="light it from low in the north-west, not with the track's own sun, so that jumps and ruts stand out")
     c.add_argument("--out", help="folder for the pictures (default: beside the track file, otherwise the current folder)")
     c.add_argument("--no-gpu", action="store_true", help="draw it without the graphics card, which takes longer")
+    c = add("video", cmd_video, "save a ride round the lap as a video, without opening the game", track=False)
+    c.add_argument("track", help="an installed track, a track folder, or a track file (.yaml) that has been built")
+    c.add_argument("--at", type=float, default=0, metavar="FEET", help="start at this distance into the lap (default: the finish line)")
+    c.add_argument("--seconds", type=float, help="how long a video (default: once round the lap)")
+    c.add_argument("--width", type=int, default=1920, help="1280, 1920, 2560 or 3840 pixels, always 16 to 9 (default: 1920)")
+    c.add_argument("--low-sun", action="store_true", help="light it from low in the north-west")
+    c.add_argument("--out", help="folder for the video (default: beside the track file, otherwise the current folder)")
     c = add("fly", cmd_fly, "open a window to fly around a track in, without opening the game", track=False)
     c.add_argument("track", help="an installed track, a track folder, or a track file (.yaml) that has been built")
     c.add_argument("--at", type=float, metavar="FEET", help="start at this distance into the lap (default: over the south side)")

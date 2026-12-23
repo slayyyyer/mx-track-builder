@@ -582,6 +582,33 @@ class MadeUp(Base):
         return f
 
 
+    def stand(self, f, statues=(), billboards=(), gate=""):
+        """Puts props on a track, with a sign to use: 20 ft wide, 10 ft tall, facing south, a colour in each quarter."""
+        name = os.path.basename(f)
+        four = np.zeros((64, 64, 4), np.uint8)
+        four[:32, :32, :3], four[:32, 32:, :3], four[32:, :32, :3], four[32:, 32:, :3] = self.RED, self.GREEN, self.BLUE, self.WHITE
+        four[..., 3] = 255
+        Image.fromarray(four).save(os.path.join(f, "four.png"))
+        four[:, 32:] = 0                             # its right half is not there
+        Image.fromarray(four).save(os.path.join(f, "left.png"))
+        Image.new("RGBA", (32, 32), (*self.GREEN, 100)).save(os.path.join(f, "glass.png"))
+        sign = [f"{x} {y} 0 0 0 1 {u} {v}" for x, y, u, v in ((-10, 0, 0, 0), (10, 0, 1, 0), (10, 10, 1, 1), (-10, 10, 0, 1))]
+        faces = "0\n1\n2\n0\n2\n3\n"
+        text = {"sign.jm": "JM1\n50 1 1 1 1\n4 2\n" + "\n".join(sign) + "\n" + faces,
+                "two.jm": "JM2\n1\nstatic_prop\n50 1 1 1 1\n4 2\n" + "\n".join(q + " 1" for q in sign) + "\n" + faces,
+                "torn.jm": "JM1\n50 1 1 1 1\n4 2\n" + sign[0], "statues": "\n".join(statues), "billboards": "\n".join(billboards),
+                "slow.seq": f"ANIM1 1 2 1 1\n0\nPNG @{name}/four.png\nPNG @{name}/red.png\n"}
+        for n, t in text.items():
+            with open(os.path.join(f, n), "w") as h:
+                h.write(t + "\n")
+        if gate:
+            with open(os.path.join(f, "timing_gates")) as h:
+                t = h.read()
+            with open(os.path.join(f, "timing_gates"), "w") as h:
+                h.write(t.replace("] 0\n", f"] 0 {gate}\n", 1))
+        return f
+
+
 class Preview(MadeUp):
     def scene(self, *a, **k):
         from mxslib.preview import Scene
@@ -737,6 +764,61 @@ class Preview(MadeUp):
                 self.assertEqual([im.getpixel((x, 10)) for x in (80, 240)], round_[i:i + 2])
         self.assertEqual(s.look((64, 30, 64), 0, 0, 60, size=(320, 180)).getpixel((80, 10)), BACKDROP)
 
+    def quarters(self, f, eye=(64, 5, 104), yaw=0):
+        """The colours a third of the way in from each corner of a sign at 64, 64, seen from 40 ft."""
+        from mxslib.preview import Scene
+        a = np.asarray(Scene(f).look(eye, yaw, 0, 60, size=(480, 270))).astype(int)
+        k = 240 / np.tan(np.radians(30)) / 40
+        return [tuple(a[int(135 - y * k), int(240 + x * k)]) for x, y in ((-5, 2.5), (5, 2.5), (-5, -2.5), (5, -2.5))]
+
+    def test_a_statue_stands_on_the_ground_the_right_way_up_and_round(self):
+        four, lines = [self.RED, self.GREEN, self.BLUE, self.WHITE], "[64 0 64] {} @{}/{} @{}/{} null"
+        for n, (turn, model, pic, eye, yaw, sees) in enumerate((
+                (0, "sign.jm", "four.png", (64, 5, 104), 0, True), (0, "two.jm", "four.png", (64, 5, 104), 0, True),
+                (0, "sign.jm", "slow.seq", (64, 5, 104), 0, True), (0, "sign.jm", "four.png", (64, 5, 24), 180, False),
+                (np.pi / 2, "sign.jm", "four.png", (104, 5, 64), 270, True), (np.pi / 2, "sign.jm", "four.png", (24, 5, 64), 90, False))):
+            with self.subTest(turn=turn, model=model, pic=pic, eye=eye):
+                f = self.track(name=f"S{n}", tiles=f"texture @S{n}/dirt.png\n")
+                got = self.quarters(self.stand(f, [lines.format(turn, f"S{n}", model, f"S{n}", pic)]), eye, yaw)
+                for g, c in zip(got, four):
+                    if sees:
+                        self.assertLessEqual(np.abs(np.subtract(g, c)).max(), 4)
+                    else:                            # only its front shows
+                        self.assertGreater(np.abs(np.subtract(g, c)).max(), 4)
+        hill = self.track(heights=np.full((129, 129), 20.0), name="High", tiles="texture @High/dirt.png\n")
+        got = self.quarters(self.stand(hill, ["[64 1 64] 0 @High/sign.jm @High/four.png null"]), (64, 26, 104))
+        self.assertLessEqual(np.abs(np.subtract(got, four)).max(), 4)
+
+    def test_a_flat_picture_turns_to_you_with_holes_and_a_tint(self):
+        f = self.stand(self.track(), billboards=["[64 0 64] 10 2 @T/four.png"])
+        for eye, yaw in (((64, 5, 104), 0), ((104, 5, 64), 270), ((64, 5, 24), 180)):
+            self.assertLessEqual(np.abs(np.subtract(self.quarters(f, eye, yaw), [self.RED, self.GREEN, self.BLUE, self.WHITE])).max(), 4)
+        f = self.stand(self.track(name="H", tiles="texture @H/dirt.png\n"), billboards=["[64 0 60] 10 2 @H/white.png", "[64 0 64] 10 2 #808080#@H/left.png"])
+        red, through, blue, _ = self.quarters(f)
+        self.assertLessEqual(np.abs(np.subtract(red, np.array(self.RED) * 128 / 255)).max(), 4)
+        self.assertLessEqual(np.abs(np.subtract(blue, np.array(self.BLUE) * 128 / 255)).max(), 4)
+        self.assertEqual(through, self.WHITE)        # what stands behind shows through the hole
+        f = self.stand(self.track(name="G", tiles="texture @G/dirt.png\n"), billboards=["[64 0 64] 10 2 @G/glass.png", "[64 0 60] 10 2 @G/white.png"])
+        self.assertLessEqual(np.abs(np.subtract(self.quarters(f)[0], np.array(self.GREEN) * 100 / 255 + 155)).max(), 4)
+
+    def test_a_simpler_model_stands_in_from_far_away(self):
+        f = self.stand(self.track(), ["[64 0 64] 0 @T/sign.jm @T/red.png null"])
+        with open(os.path.join(f, "sign.jm")) as h, open(os.path.join(f, "sign_lod5.jm"), "w") as g:
+            g.write(h.read().replace("0\n1\n2\n0\n2\n3\n", "0\n1\n2\n0\n1\n2\n"))     # only its lower right half
+        from mxslib.preview import Scene
+        s = Scene(f)
+        share = lambda z: (np.abs(np.asarray(s.look((64, 5, z), 0, 0, 60, size=(480, 270))).astype(int) - self.RED).max(-1) < 9).sum() * (z - 64) ** 2
+        self.assertAlmostEqual(share(104) / share(94), .5, delta=.03)     # 32 ft and more away
+
+    def test_props_that_cannot_be_drawn_are_counted(self):
+        from mxslib.preview import Scene
+        f = self.stand(self.track(), ["[9 0 9] 0 @T/no.jm @T/red.png null", "[9 0 9] 0 @T/torn.jm @T/red.png null", "[9 0 9] 0 null null null",
+                                      "[9 0 9] 0 @T/sign.jm @T/no.png null", "[9 0 9] 0 @gamegate.jm @gamegate.png null", "not a prop"],
+                       ["[9 0 9] 5 1 @T/no.png", "[9 0 9] x 1 @T/red.png"], gate="@T/sign.jm @T/red.png null")
+        s = Scene(f)
+        self.assertEqual((dict(s.props.lost), len(s.props.P)), ({"T/no.jm": 1, "T/torn.jm": 1, "T/no.png": 2}, 1))      # the gate stands
+        self.assertIsNone(Scene(f, props=False).props)
+
     def test_pictures_land_where_asked_and_the_track_is_left_alone(self):
         from mxslib.preview import preview
         f = self.track(["[64 64] 0 30 1 @T/red.png"] + ["[64 64] 0 30 1 @T/gone.png"] * 2 + ["[64 64] 0 30 1 @T/torn.png"])
@@ -744,12 +826,12 @@ class Preview(MadeUp):
         os.truncate(os.path.join(f, "torn.png"), 1000)
         now = lambda: {n: game.digest(os.path.join(f, n)) for n in os.listdir(f)}
         was, out = now(), os.path.join(self.dir, "pics")
-        files, lost = preview(f, ["above", "North", "30"], out, width=320)
+        files, lost, gone = preview(f, ["above", "North", "30"], out, width=320)
         self.assertEqual([os.path.relpath(p, out) for p in files], [f"T_preview_{v}.jpg" for v in ("above", "north", "30ft")])
         for p in files:
             with Image.open(p) as im:
                 self.assertEqual(max(im.size), 320)
-        self.assertEqual(dict(lost), {"T/gone.png": 2, "T/torn.png": 1})
+        self.assertEqual((dict(lost), dict(gone)), ({"T/gone.png": 2, "T/torn.png": 1}, {}))
         self.assertEqual(now(), was)
 
     def test_the_command_takes_a_track_a_folder_or_a_track_file(self):
@@ -827,7 +909,7 @@ class Viewer(MadeUp):
         from mxslib.preview import SIDES, Scene
         name = os.path.basename(f)
         shots = {v: os.path.join(self.dir, f"{name}-{v}.png") for v in views}
-        lost, s = viewer.stills(f, shots, name, width, low), Scene(f, low_sun=low)
+        (lost, gone), s = viewer.stills(f, shots, name, width, low), Scene(f, low_sun=low)
         for v, p in shots.items():
             im = s.above(width) if v == "above" else s.look(*(s.side(v) if v in SIDES else s.spot(float(v))), size=(width, width * 9 // 16))
             a, b = np.asarray(im).astype(int), np.asarray(Image.open(p)).astype(int)
@@ -835,6 +917,7 @@ class Viewer(MadeUp):
                 self.assertEqual(a.shape, b.shape)
                 self.assertLess(np.abs(a - b).mean(), off)
                 self.assertLess((np.abs(a - b).max(-1) > 40).mean(), 0.02)       # edges are smoothed a little differently
+        self.assertEqual(gone, s.props.lost)
         return lost
 
     def test_it_draws_what_the_slow_way_draws(self):
@@ -861,6 +944,18 @@ class Viewer(MadeUp):
         self.assertEqual(dict(self.same(f, ["above", "south", "west", "north", "east", "30", "100", "170"])), {"Hills/gone.png": 1})
         self.same(f, ["above", "100"], low=True)
         self.assertEqual(now(), was)                 # it leaves the track alone
+
+    def test_it_stands_props_where_the_slow_way_does(self):
+        X, Z = np.meshgrid(np.arange(129.0), np.arange(129.0))
+        f = self.track(["[64 64] 0 60 1 @Props/blue.png"], 8 + 6 * np.sin(X / 14) * np.cos(Z / 19),
+                       "sun_vector [ .4 .7 .6 ]\nsun_color [ .8 .7 .6 ]\nambient [ .3 .3 .4 ]\n", name="Props", tiles="texture @Props/dirt.png\n")
+        self.stand(f, [f"[{x} {y} {z}] {turn} @Props/{m} @Props/{p} null" for x, y, z, turn, m, p in (
+            (30, 0, 40, .3, "sign.jm", "four.png"), (80, 1, 70, -2, "two.jm", "left.png"), (100, 0, 30, 1.2, "sign.jm", "glass.png"),
+            (60, 0, 100, 3, "sign.jm", "slow.seq"), (50, 0, 60, 0, "gone.jm", "red.png"), (64, 0, 20, 0, "sign.jm", "red.png"))],
+            ["[40 0 90] 12 .5 @Props/four.png", "[90 0 95] 8 2 #40c0ff#@Props/left.png", "[96 0 88] 9 1 @Props/glass.png", "[20 -2 64] 6 1 @Props/gone.png"],
+            "@Props/sign.jm @Props/four.png null")
+        self.same(f, ["above", "south", "west", "north", "east", "30", "100", "170"])
+        self.same(f, ["above", "100"], low=True)
 
     def test_it_finds_pictures_where_the_slow_way_does(self):
         with open(os.path.join(self.game, "Packed.saf"), "wb") as h:      # another track, only there as an archive

@@ -1,5 +1,6 @@
 """Pictures of any track, installed or just built, without opening the game: its height map painted with its decals,
-in its own light. Decals turn, stretch and stack as they do in the game. Props and their shadows are left out."""
+in its own light, and the props that stand on it. Decals turn, stretch and stack as they do in the game. The props'
+shadows are left out."""
 import collections
 import math
 import os
@@ -13,6 +14,7 @@ from PIL import Image, ImageColor
 from .dress import sun
 from .layout import game_dir
 from .measure import Installed
+from .props import Props
 from .saf import source_dir
 from .shapes import SpecError
 from .terrain import facing
@@ -56,7 +58,7 @@ def shared(work, n):
 
 
 class Scene:
-    def __init__(self, folder, name=None, low_sun=False):
+    def __init__(self, folder, name=None, low_sun=False, props=True):
         self.dir, self.name = folder, name or os.path.basename(os.path.normpath(folder))
         lost = [f for f in ("terrain.hf", "terrain.png", "timing_gates") if not os.path.isfile(os.path.join(folder, f))]
         if lost:
@@ -65,7 +67,7 @@ class Scene:
         self.H, self.scale = t.heights().astype(np.float32), t.scale
         self.world = (len(self.H) - 1) * t.scale
         light = LOW_SUN if low_sun else sun(self.read("lighting"))
-        way, *self.shine = map(np.float32, light)    # the sun's colour, then the shade's
+        self.sun = way, *self.shine = tuple(map(np.float32, light))    # the sun's colour, then the shade's
         self.light = facing(self.H, t.scale, way).astype(np.float32)
         rows = [m.groups() for m in map(DECAL.match, self.read("decals").splitlines()) if m]
         self.refs, self.decals = [r[5] for r in rows], np.array([r[:5] for r in rows], float).reshape(-1, 5)
@@ -80,6 +82,7 @@ class Scene:
             self.lap, berms = lap, 25 * np.array([[1, 0], [-1, 0], [0, 1], [0, -1]])
             self.about = np.clip((used[:, None] + berms).reshape(-1, 2), 0, self.world)
         self.bare = self.surfaces()
+        self.props = Props(self) if props else None
 
     def read(self, f):
         p = os.path.join(self.dir, f)
@@ -180,7 +183,13 @@ class Scene:
         n = len(self.light)
         light = Image.fromarray(self.light).resize((size, size), Image.BILINEAR, (.5, .5, n - .5, n - .5))
         im = Image.fromarray(self.paintings(None)[-1][3]).resize((size, size), Image.BOX)
-        return Image.fromarray(self.lit(np.asarray(im), np.asarray(light)))
+        out = self.lit(np.asarray(im), np.asarray(light))
+        if self.props and len(self.props.P):         # drawn twice the size, then halved, for clean edges
+            top = float(self.H.max()) + 1000
+            deep = top - np.asarray(Image.fromarray(self.H).resize((2 * size, 2 * size), Image.BILINEAR, (.5, .5, n - .5, n - .5)))
+            out = self.props.draw(np.repeat(np.repeat(out, 2, 0), 2, 1), deep, (0, top, 0))
+            return Image.fromarray(out).reduce(2)
+        return Image.fromarray(out)
 
     # ---------------------------------------------------------------- cameras
     def height(self, p):
@@ -223,6 +232,7 @@ class Scene:
         near = math.cos(tilt) - k * H / W * abs(math.sin(tilt))         # the corners look furthest to the side
         wide = math.atan2(k, near) if near > 0 else math.pi
         T, view = self.skyline(eye, turn - wide, int(2 * wide / px) + 2, px)
+        depth = np.full((W, H), np.inf, np.float32)  # how far ahead the ground is
         paints, sky = self.paintings(spot), self.sky() if spot is not None else ()
 
         def strip(first, last):
@@ -241,6 +251,7 @@ class Scene:
             steep = np.abs(rise - lift[hit])
             slant = np.sqrt(1 + steep ** 2)          # how fine a painting each pixel needs, in pixels a foot
             fine = np.sqrt(np.maximum(steep, .03) / slant) / (t * slant * px)
+            depth.reshape(-1)[first * H:last * H][hit] = t / flat[hit]
             out[hit] = self.ground(eye[0] + x * t, eye[2] + z * t, fine, paints)
             out[~hit] = BACKDROP
             for face, ahead, right in sky:           # sides of a cube around you, which its picture fills
@@ -248,7 +259,10 @@ class Scene:
                 q = ~hit & (deep >= np.maximum(np.abs(across), np.abs(Y)))
                 out[q] = at(face, *((v[q] / deep[q] + 1) / 2 * n - .5 for v, n in zip((-Y, across), face.shape)))
             return out.reshape(last - first, H, 3)
-        return Image.fromarray(shared(strip, W).transpose(1, 0, 2)).reduce(2)
+        out = shared(strip, W).transpose(1, 0, 2)
+        if self.props:
+            out = self.props.draw(out, depth.T, eye, axes(yaw, pitch), fov)
+        return Image.fromarray(out).reduce(2)
 
     def skyline(self, eye, first, n, px):
         """What hides what: n directions, `px` apart from compass direction `first` on, each walked outwards once.
@@ -317,15 +331,15 @@ def named(views, out, name, low_sun=False):
     return shots
 
 
-def preview(folder, views, out, name=None, width=2048, low_sun=False):
+def preview(folder, views, out, name=None, width=2048, low_sun=False, props=True):
     """Draws the track in `folder` once for each view: `above`, a side to see it from, or a distance into the lap in
     feet. With `low_sun` the light comes from low in the north-west, not from the track's own sun. Returns the
-    pictures' paths and how many decals each missing picture left out."""
-    s = Scene(folder, name, low_sun)
+    pictures' paths, how many decals each missing picture left out, and how many props each missing file did."""
+    s = Scene(folder, name, low_sun, props)
     shots = named(views, out, s.name, low_sun)
     cameras = {v: None if v == "above" else s.side(v) if v in SIDES else s.spot(float(v)) for v in shots}
     os.makedirs(out, exist_ok=True)
     for v, camera in cameras.items():
         im = s.look(*camera, size=(width, width * 9 // 16)) if camera else s.above(width)
         im.save(shots[v], quality=90, subsampling=0)
-    return list(shots.values()), collections.Counter(ref for ref in s.refs if s.sizes.get(ref, ref) is None)
+    return list(shots.values()), collections.Counter(ref for ref in s.refs if s.sizes.get(ref, ref) is None), s.props.lost if props else {}

@@ -31,7 +31,8 @@ def why(text, code):
 
 
 def stills(folder, shots, name, width=2048, low_sun=False):
-    """Draws each of `shots`, a picture's path for each view. Returns how many decals each missing picture left out."""
+    """Draws each of `shots`, a picture's path for each view. Returns how many decals each missing picture left out, and
+    how many props each missing file did."""
     c = command("stills", folder, name, low_sun) + ["--width", str(width)]
     for view, path in shots.items():
         c += ["--view", view, path]
@@ -41,18 +42,18 @@ def stills(folder, shots, name, width=2048, low_sun=False):
         raise Unavailable(str(e)) from None
     if r.returncode:
         raise Unavailable(why(r.stderr, r.returncode))
-    lost = collections.Counter()
+    lost = {"lost": collections.Counter(), "gone": collections.Counter()}
     for l in r.stdout.splitlines():
-        if l.startswith("lost "):
-            _, n, ref = l.split(" ", 2)
-            lost[ref] = int(n)
-    return lost
+        if l.startswith(("lost ", "gone ")):
+            what, n, ref = l.split(" ", 2)
+            lost[what][ref] = int(n)
+    return lost["lost"], lost["gone"]
 
 
-def fly(folder, name, at=None, low_sun=False, wait=60):
+def fly(folder, name, at=None, low_sun=False, play=False, wait=60):
     """Opens the window and leaves it open. Returns once the track is showing in it."""
     try:
-        c = command("fly", folder, name, low_sun) + ([] if at is None else ["--at", f"{at:g}"])
+        c = command("fly", folder, name, low_sun) + ([] if at is None else ["--at", f"{at:g}"]) + ["--play"] * play
         f, log = tempfile.mkstemp(prefix="mxs-view-", suffix=".log")
         with open(f, "wb") as h:
             p = subprocess.Popen(c, stdin=subprocess.DEVNULL, stdout=h, stderr=h,

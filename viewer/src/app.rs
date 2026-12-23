@@ -16,6 +16,7 @@ use winit::platform::windows::{Color as Shade, WindowAttributesExtWindows};
 use winit::window::{CursorGrabMode, Icon, Theme, Window, WindowAttributes, WindowId};
 
 use crate::gpu::{ahead_of, Gpu, Renderer, Scene, Target};
+use crate::ride::Ride;
 use crate::track::{stamp, Camera, Res, Room, Track};
 use crate::ui;
 
@@ -36,7 +37,7 @@ impl Source {
         let (tx, rx) = channel();
         let (folder, name, game) = (self.folder.clone(), self.name.clone(), self.game.clone());
         std::thread::spawn(move || {
-            let got = std::panic::catch_unwind(|| Track::load(&folder, &name, &game));
+            let got = std::panic::catch_unwind(|| Track::load(&folder, &name, &game, true));
             drop(tx.send(got.unwrap_or(Err("the track could not be read".into()))));
         });
         rx
@@ -74,17 +75,22 @@ struct App {
     until: Option<Instant>, // when what it says has been read
     hills: Vec<f32>,
     hidden: bool,
+    props: bool,
+    ride: Option<Ride>,
+    playing: bool,
+    pace: f64,           // times as fast as a rider goes
+    glance: (f64, f64),  // degrees looked aside while riding
     failed: Option<String>,
 }
 
-pub fn fly(folder: PathBuf, name: String, game: PathBuf, low: bool, at: Option<f64>) -> Res<()> {
+pub fn fly(folder: PathBuf, name: String, game: PathBuf, low: bool, at: Option<f64>, play: bool, props: bool) -> Res<()> {
     let from = Source { folder, name, game };
     let drawn = stamp(&from.folder);
     let mut app = App {
         loading: Some(from.load()), from, shown: None, scene: None,
         camera: Camera { eye: DVec3::ZERO, yaw: 0.0, pitch: 0.0, fov: 62.0 },
         low, at: at.unwrap_or(0.0), start: at, speed: 120.0, held: HashSet::new(), turning: false, seen: drawn.clone(), drawn,
-        looked: Instant::now(), last: Instant::now(), ui_at: None, note: "Loading the track".into(), until: None, hills: vec![], hidden: false, failed: None,
+        looked: Instant::now(), last: Instant::now(), ui_at: None, note: "Loading the track".into(), until: None, hills: vec![], hidden: false, props, ride: None, playing: play, pace: 1.0, glance: (0.0, 0.0), failed: None,
     };
     let events = EventLoop::new().map_err(|e| e.to_string())?;
     events.run_app(&mut app).map_err(|e| e.to_string())?;
@@ -128,7 +134,19 @@ impl Shown {
 }
 
 impl App {
+    /// Rides on from the flag, or stops where it is.
+    fn play(&mut self, on: bool) {
+        self.playing = on && self.ride.is_some();
+        (self.glance, self.last) = ((0.0, 0.0), Instant::now());
+        self.redraw();
+    }
+
+    /// Moves the flag, and the camera to it.
     fn spot(&mut self, feet: f64) {
+        if self.playing {
+            self.at = feet;
+            return;
+        }
         if let Some(s) = &self.scene {
             if let Ok((c, _)) = Camera::spot(&s.track, feet) {
                 (self.camera, self.at) = (c, feet);
@@ -142,6 +160,7 @@ impl App {
         let (wide, tall) = (w.config.width as f64, w.config.height as f64);
         let part = |points: f32| if self.hidden { 0.0 } else { points as f64 * w.window.scale_factor() / tall };
         let room = Room { shape: wide / tall, top: part(ui::TOP), bottom: part(ui::BOTTOM) };
+        self.playing = false;
         self.camera = crate::side(side).map_or_else(|| Camera::above(&s.track, room), |yaw| Camera::side(&s.track, yaw, room));
     }
 
@@ -154,12 +173,15 @@ impl App {
             self.scene = None; // before the new one, so that the graphics card never has to hold both
             r.scene(t, self.low)
         }) {
-            Ok(s) => {
-                let lost = s.track.lost.len();
-                self.note = if lost > 0 { format!("{lost} picture{} missing or damaged", if lost == 1 { " is" } else { "s are" }) } else { String::new() };
+            Ok(mut s) => {
+                s.props = self.props;
+                let lost = s.track.lost.len() + s.track.props.lost.len();
+                self.note = if lost > 0 { format!("{lost} file{} missing or damaged", if lost == 1 { " is" } else { "s are" }) } else { String::new() };
                 self.hills = s.track.lap.iter().flatten().map(|&p| s.track.height(p) as f32).collect();
                 self.at = self.at.min(self.hills.len().saturating_sub(1) as f64);
+                self.ride = s.track.lap.as_ref().and_then(|l| Ride::new(l, |p| s.track.height(p)));
                 self.scene = Some(s);
+                let play = self.playing;
                 if first {
                     self.view("south");
                     if let Some(at) = self.start {
@@ -170,6 +192,7 @@ impl App {
                     self.note = format!("Loaded again after a change. {}", self.note);
                     self.until = Some(Instant::now() + Duration::from_secs(5));
                 }
+                self.play(play);
             }
             Err(e) if first => self.failed = Some(e),
             Err(e) => self.note = format!("Changed, but could not be read: {e}"),
@@ -208,6 +231,17 @@ impl App {
     fn step(&mut self) {
         let dt = self.last.elapsed().as_secs_f64().min(0.1);
         self.last = Instant::now();
+        if let Some(r) = self.ride.as_ref().filter(|_| self.playing) {
+            self.at = (self.at + r.speed(self.at) * self.pace * dt).rem_euclid(r.len() as f64);
+            if !self.turning {
+                let less = (-dt * 5.0).exp(); // look back at the track once the mouse is let go
+                self.glance = (self.glance.0 * less, self.glance.1 * less);
+            }
+            self.camera = r.camera(self.at);
+            self.camera.yaw += self.glance.0;
+            self.camera.pitch = (self.camera.pitch + self.glance.1).clamp(-89.0, 90.0);
+            return;
+        }
         let on = |a: KeyCode, b: KeyCode| (self.held.contains(&a) || self.held.contains(&b)) as i32 as f64;
         use KeyCode::*;
         let (ahead, right, _) = self.camera.axes();
@@ -250,6 +284,13 @@ impl App {
         }
     }
 
+    fn stand(&mut self, on: bool) {
+        self.props = on;
+        if let Some(s) = &mut self.scene {
+            s.props = on;
+        }
+    }
+
     fn sun(&mut self, low: bool) {
         self.low = low;
         if let (Some(s), Some(w)) = (&mut self.scene, &self.shown) {
@@ -259,7 +300,7 @@ impl App {
 
     fn draw(&mut self) {
         self.step();
-        let moving = self.moving();
+        let moving = self.moving() || self.playing;
         let Some(mut w) = self.shown.take() else { return };
         let frame = match w.surface.get_current_texture() {
             Ok(f) => f,
@@ -280,7 +321,7 @@ impl App {
         let mut ask = ui::Ask::default();
         let shown = ui::Shown {
             name: &self.from.name, ready: self.scene.is_some(), hills: &self.hills, at: self.at, dot: self.dot(w.config.width, w.config.height),
-            low: self.low, speed: self.speed, note: &self.note,
+            low: self.low, props: self.props, speed: self.speed, ride: self.ride.as_ref().map(|r| (self.playing, r.speed(self.at) * self.pace, self.pace)), note: &self.note,
         };
         let hidden = self.hidden && self.scene.is_some();
         let out = ctx.run(input, |ctx| if !hidden { ask = ui::show(ctx, &shown) });
@@ -322,6 +363,12 @@ impl App {
         if let Some(v) = ask.view {
             self.view(v);
         }
+        if let Some(on) = ask.play {
+            self.play(on);
+        }
+        if let Some(on) = ask.props {
+            self.stand(on);
+        }
         if let Some(low) = ask.low {
             self.sun(low);
         }
@@ -350,7 +397,9 @@ impl ApplicationHandler for App {
 
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         let Some(w) = &mut self.shown else { return };
-        let got = w.ui.on_window_event(&w.window, &event);
+        // the space bar is for playing, and would press the last button again as well
+        let space = matches!(&event, WindowEvent::KeyboardInput { event, .. } if event.physical_key == PhysicalKey::Code(KeyCode::Space));
+        let got = if space { Default::default() } else { w.ui.on_window_event(&w.window, &event) };
         if got.repaint && event != WindowEvent::RedrawRequested {      // or it would never rest
             w.window.request_redraw();
         }
@@ -374,8 +423,17 @@ impl ApplicationHandler for App {
                         self.last = Instant::now();
                     }
                     self.held.insert(k);
+                    if self.playing && self.moving() {
+                        self.play(false); // fly off from there
+                    }
+                    if k == KeyCode::Space && !event.repeat {
+                        self.play(!self.playing);
+                    }
                     if k == KeyCode::KeyL && !event.repeat {
                         self.sun(!self.low);
+                    }
+                    if k == KeyCode::KeyP && !event.repeat {
+                        self.stand(!self.props);
                     }
                     if k == KeyCode::KeyH && !event.repeat {
                         self.hidden = !self.hidden;
@@ -395,7 +453,11 @@ impl ApplicationHandler for App {
                     MouseScrollDelta::LineDelta(_, y) => y as f64,
                     MouseScrollDelta::PixelDelta(p) => p.y / 60.0,
                 };
-                self.speed = (self.speed * 1.2f64.powf(by)).clamp(10.0, 1000.0);
+                if self.playing {
+                    self.pace = (self.pace * 1.2f64.powf(by)).clamp(0.1, 5.0);
+                } else {
+                    self.speed = (self.speed * 1.2f64.powf(by)).clamp(10.0, 1000.0);
+                }
                 self.redraw();
             }
             _ => {}
@@ -404,6 +466,10 @@ impl ApplicationHandler for App {
 
     fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
         if let (DeviceEvent::MouseMotion { delta: (x, y) }, true) = (event, self.turning) {
+            if self.playing {
+                self.glance = ((self.glance.0 + x * 0.12).clamp(-180.0, 180.0), (self.glance.1 + y * 0.12).clamp(-80.0, 80.0));
+                return;
+            }
             self.camera.yaw = (self.camera.yaw + x * 0.12).rem_euclid(360.0);
             self.camera.pitch = (self.camera.pitch + y * 0.12).clamp(-89.0, 90.0);
             self.redraw();

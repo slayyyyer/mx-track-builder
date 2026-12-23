@@ -6,6 +6,7 @@ use rayon::prelude::*;
 use wgpu::util::DeviceExt;
 use wgpu::*;
 
+use crate::props::Corner;
 use crate::track::{Camera, Pic, Res, Track};
 
 const PAINT: TextureFormat = TextureFormat::Rgba8Unorm;
@@ -66,6 +67,16 @@ struct Laid {
     size: [f32; 2],
 }
 
+/// A prop in this picture.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Stood {
+    at: [f32; 3],
+    turn: f32,
+    size: [f32; 2], // times the model's own: across and up
+    tint: [u8; 4],
+}
+
 struct Layer {
     paint: Texture,
     at: [f32; 4],
@@ -83,6 +94,10 @@ pub struct Scene {
     bind: BindGroup,
     uniform: Buffer,
     pieces: Vec<([u32; 2], Vec3, Vec3)>, // first step, lowest and highest corner
+    pub props: bool,                     // whether to show them
+    looks: Vec<BindGroup>,
+    corners: Buffer,
+    index: Buffer,
 }
 
 pub struct Renderer {
@@ -94,6 +109,9 @@ pub struct Renderer {
     decal: RenderPipeline,
     plain: RenderPipeline,
     halve: [RenderPipeline; 2],
+    solid: RenderPipeline,
+    soft: RenderPipeline,
+    again: Sampler,
     linear: Sampler,
     smooth: Sampler,
     exact: Sampler,
@@ -128,6 +146,7 @@ impl Renderer {
         let d = &gpu.device;
         let draw = d.create_shader_module(include_wgsl!("shader.wgsl"));
         let paint = d.create_shader_module(include_wgsl!("paint.wgsl"));
+        let stand = d.create_shader_module(include_wgsl!("props.wgsl"));
         let entry = |binding, visibility, ty| BindGroupLayoutEntry { binding, visibility, ty, count: None };
         let uniform = BindingType::Buffer { ty: BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None };
         let texture = |filterable| BindingType::Texture {
@@ -143,14 +162,14 @@ impl Renderer {
         let picture = group(&[entry(0, ShaderStages::FRAGMENT, texture(true)), entry(1, ShaderStages::FRAGMENT, sampler)]);
 
         let make = |module: &ShaderModule, v: &str, f: &str, groups: &[&BindGroupLayout], format: TextureFormat, buffers: &[VertexBufferLayout],
-                    topology: PrimitiveTopology, blend: Option<BlendState>, deep: Option<(bool, CompareFunction)>, count: u32| {
+                    topology: PrimitiveTopology, blend: Option<BlendState>, deep: Option<(bool, CompareFunction, Option<Face>)>, count: u32| {
             let layout = d.create_pipeline_layout(&PipelineLayoutDescriptor { label: None, bind_group_layouts: groups, push_constant_ranges: &[] });
             d.create_render_pipeline(&RenderPipelineDescriptor {
                 label: Some(v),
                 layout: Some(&layout),
                 vertex: VertexState { module, entry_point: Some(v), compilation_options: Default::default(), buffers },
-                primitive: PrimitiveState { topology, ..Default::default() },
-                depth_stencil: deep.map(|(depth_write_enabled, depth_compare)| DepthStencilState {
+                primitive: PrimitiveState { topology, cull_mode: deep.and_then(|d| d.2), ..Default::default() },
+                depth_stencil: deep.map(|(depth_write_enabled, depth_compare, _)| DepthStencilState {
                     format: DEPTH, depth_write_enabled, depth_compare, stencil: Default::default(), bias: Default::default(),
                 }),
                 multisample: MultisampleState { count, ..Default::default() },
@@ -166,20 +185,29 @@ impl Renderer {
         let piece = VertexBufferLayout { array_stride: 12, step_mode: VertexStepMode::Instance, attributes: &vertex_attr_array![0 => Uint32x3] };
         let laid = VertexBufferLayout { array_stride: 20, step_mode: VertexStepMode::Instance,
             attributes: &vertex_attr_array![0 => Float32x2, 1 => Float32, 2 => Float32x2] };
-        let ground = make(&draw, "ground_v", "ground_f", &[&scene], format, &[piece], list, None, Some((true, CompareFunction::Greater)), samples);
-        let sky = make(&draw, "whole_v", "sky_f", &[&scene], format, &[], list, None, Some((false, CompareFunction::GreaterEqual)), samples);
+        let ground = make(&draw, "ground_v", "ground_f", &[&scene], format, &[piece], list, None, Some((true, CompareFunction::Greater, None)), samples);
+        let sky = make(&draw, "whole_v", "sky_f", &[&scene], format, &[], list, None, Some((false, CompareFunction::GreaterEqual, None)), samples);
         let decal = make(&paint, "decal_v", "show", &[&area, &picture], PAINT, &[laid], PrimitiveTopology::TriangleStrip,
             Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING), None, 1);
         let plain = make(&paint, "bare_v", "show", &[&area, &picture], PAINT, &[], list, None, None, 1);
         let halve = [PAINT, TextureFormat::R16Float].map(|f| make(&paint, "copy_v", "show", &[&area, &picture], f, &[], list, None, None, 1));
+
+        let corner = VertexBufferLayout { array_stride: 32, step_mode: VertexStepMode::Vertex,
+            attributes: &vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2] };
+        let stood = VertexBufferLayout { array_stride: 28, step_mode: VertexStepMode::Instance,
+            attributes: &vertex_attr_array![3 => Float32x3, 4 => Float32, 5 => Float32x2, 6 => Unorm8x4] };
+        let [solid, soft] = [("solid_f", true), ("soft_f", false)].map(|(f, hides)| make(&stand, "prop_v", f, &[&scene, &picture], format,
+            &[corner.clone(), stood.clone()], list, Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING), Some((hides, CompareFunction::Greater, Some(Face::Back))), samples));
 
         let near = SamplerDescriptor::default();
         let linear = SamplerDescriptor { mag_filter: FilterMode::Linear, min_filter: FilterMode::Linear, mipmap_filter: FilterMode::Linear, ..near.clone() };
         let (index, ranges) = grid();
         let index = d.create_buffer_init(&util::BufferInitDescriptor { label: None, contents: bytemuck::cast_slice(&index), usage: BufferUsages::INDEX });
         let smooth = d.create_sampler(&SamplerDescriptor { anisotropy_clamp: 16, ..linear.clone() });
+        let on = AddressMode::Repeat;
+        let again = d.create_sampler(&SamplerDescriptor { anisotropy_clamp: 16, address_mode_u: on, address_mode_v: on, ..linear.clone() });
         let (linear, exact) = (d.create_sampler(&linear), d.create_sampler(&near));
-        Renderer { format, samples, ground, sky, decal, plain, halve, linear, smooth, exact, index, ranges, gpu }
+        Renderer { format, samples, ground, sky, decal, plain, halve, solid, soft, again, linear, smooth, exact, index, ranges, gpu }
     }
 
     fn picture(&self, view: &TextureView, how: &Sampler) -> BindGroup {
@@ -244,6 +272,13 @@ impl Renderer {
             self.gpu.queue.submit([e.finish()]);
             pics.push(self.picture(&whole(&t), &self.smooth));
         }
+        let mut looks = Vec::new();
+        for (p, again) in std::mem::take(&mut track.props.pics).iter().zip(&track.props.repeat) {
+            let mut e = self.begin();
+            let t = self.upload(&mut e, p, true);
+            self.gpu.queue.submit([e.finish()]);
+            looks.push(self.picture(&whole(&t), if *again { &self.again } else { &self.smooth }));
+        }
         let mut e = self.begin();
         let bare = self.picture(&whole(&self.upload(&mut e, &track.bare, false)), &self.exact);
         let sky = std::mem::take(&mut track.sky).map(|p| whole(&self.upload(&mut e, &p.unwrap_or(Pic::dot(crate::track::BACKDROP)), false)));
@@ -257,7 +292,7 @@ impl Renderer {
             at: [0.0, 0.0, 1.0, 0.0],
         };
         let layers = [layer((8.0 * track.world).clamp(64.0, side.min(8192) as f64) as u32), layer(CLOSE[0].1), layer(CLOSE[1].1)];
-        let uniform = d.create_buffer(&BufferDescriptor { label: None, size: 224, usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST, mapped_at_creation: false });
+        let uniform = d.create_buffer(&BufferDescriptor { label: None, size: 240, usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST, mapped_at_creation: false });
         let views = [whole(&heights), whole(&light), whole(&layers[0].paint), whole(&layers[1].paint), whole(&layers[2].paint)];
         let mut entries = vec![BindGroupEntry { binding: 0, resource: uniform.as_entire_binding() },
             BindGroupEntry { binding: 6, resource: BindingResource::Sampler(&self.smooth) }];
@@ -282,7 +317,16 @@ impl Renderer {
             let s = track.scale as f32;
             ([i0 as u32, j0 as u32], Vec3::new(i0 as f32 * s, lo, j0 as f32 * s), Vec3::new(i1 as f32 * s, hi, j1 as f32 * s))
         }).collect();
-        let mut s = Scene { track, low, pics, bare, laid, layers, light, bind, uniform, pieces };
+        let (mut corners, mut index) = (std::mem::take(&mut track.props.corners), std::mem::take(&mut track.props.index));
+        corners.resize(corners.len().max(1), Corner::zeroed());
+        index.resize(index.len().max(1), 0);
+        let most = limits.max_buffer_size as usize;
+        if corners.len() * 32 > most || index.len() * 4 > most {
+            return Err("its models are more than this graphics card can hold".into());
+        }
+        let corners = d.create_buffer_init(&util::BufferInitDescriptor { label: None, contents: bytemuck::cast_slice(&corners), usage: BufferUsages::VERTEX });
+        let index = d.create_buffer_init(&util::BufferInitDescriptor { label: None, contents: bytemuck::cast_slice(&index), usage: BufferUsages::INDEX });
+        let mut s = Scene { track, low, props: true, looks, corners, index, pics, bare, laid, layers, light, bind, uniform, pieces };
         self.relight(&mut s, low);
         let world = s.track.world;
         self.paint(&mut s, 0, DVec2::ZERO, world);
@@ -397,11 +441,11 @@ impl Renderer {
                 (Vec3::ZERO, Vec3::NEG_Y, Vec3::X, Vec3::NEG_Z, lens * look, world / t.w as f32)
             }
         };
-        let [_, sun, shade] = s.track.light(s.low);
+        let [way, sun, shade] = s.track.light(s.low);
         let mut u: Vec<f32> = view.to_cols_array().to_vec();
         let four = |v: Vec3, w: f32| [v.x, v.y, v.z, w];
         for v in [four(eye, 1.0), four(sun.into(), 0.0), four(shade.into(), 0.0), [world, s.track.scale as f32, s.track.n as f32, sky as u8 as f32],
-                  s.layers[0].at, s.layers[1].at, s.layers[2].at, four(ahead, 0.0), four(right, 0.0), four(up, 0.0)] {
+                  s.layers[0].at, s.layers[1].at, s.layers[2].at, four(ahead, 0.0), four(right, 0.0), four(up, 0.0), four(Vec3::from(way).normalize_or_zero(), 0.0)] {
             u.extend(v);
         }
         self.gpu.queue.write_buffer(&s.uniform, 0, bytemuck::cast_slice(&u));
@@ -425,6 +469,7 @@ impl Renderer {
         let pieces = self.gpu.device.create_buffer_init(&util::BufferInitDescriptor {
             label: None, contents: bytemuck::cast_slice(if all.is_empty() { &[[0u32; 3]] } else { &all[..] }), usage: BufferUsages::VERTEX,
         });
+        let (stood, batches) = self.stood(s, c, eye, ahead, &planes, px);
         let mut p = e.begin_render_pass(&RenderPassDescriptor {
             label: None,
             color_attachments: &[Some(RenderPassColorAttachment {
@@ -450,6 +495,69 @@ impl Renderer {
         }
         p.set_pipeline(&self.sky);
         p.draw(0..3, 0..1);
+        if let Some(stood) = stood {
+            p.set_vertex_buffer(0, s.corners.slice(..));
+            p.set_vertex_buffer(1, stood.slice(..));
+            p.set_index_buffer(s.index.slice(..), IndexFormat::Uint32);
+            for pipeline in [&self.solid, &self.soft] {
+                p.set_pipeline(pipeline);
+                for (pic, corners, some) in &batches {
+                    p.set_bind_group(1, &s.looks[*pic], &[]);
+                    p.draw_indexed(corners.clone(), 0, some.clone());
+                }
+            }
+        }
+    }
+
+    /// The props in view, those with the same picture and model together: picture, corners, and which of the buffer.
+    #[allow(clippy::type_complexity)]
+    fn stood(&self, s: &Scene, c: Option<&Camera>, eye: Vec3, ahead: Vec3, planes: &[Vec4], px: f32)
+        -> (Option<Buffer>, Vec<(usize, std::ops::Range<u32>, std::ops::Range<u32>)>) {
+        if !s.props {
+            return (None, vec![]);
+        }
+        let (all, world) = (&s.track.props, s.track.world as f32);
+        let away = c.is_none() || eye.x < 0.0 || eye.z < 0.0 || eye.x > world || eye.z > world;
+        // how far off a ball is, unless it is out of view or smaller than half a pixel
+        let far = |mid: Vec3, reach: f32| {
+            let off = (mid - eye).length();
+            let small = if c.is_some() { reach < 0.25 * px * off } else { reach < 0.25 * px };
+            (!small && planes.iter().all(|p| p.truncate().dot(mid) + p.w > -reach * p.truncate().length())).then_some(off)
+        };
+        let mut some: Vec<(usize, usize, usize, Stood)> = Vec::new();
+        for p in &all.props {
+            let m = &all.models[p.model];
+            if m.big && (away || eye.y > p.at.y + m.top) {
+                continue; // a stadium's roof and walls, seen from outside, would hide the track
+            }
+            let (sin, cos) = p.turn.sin_cos();
+            let mid = p.at + Vec3::new(m.middle.x * cos + m.middle.z * sin, m.middle.y, m.middle.z * cos - m.middle.x * sin);
+            if let Some(off) = far(mid, m.reach) {
+                // from above, everything is as far away as its pixels are small
+                let off = if c.is_some() { off } else { px * 1024.0 };
+                let level = m.levels.iter().rposition(|l| l.0 <= off).unwrap_or(0);
+                some.push((p.pic, p.model, level, Stood { at: p.at.into(), turn: p.turn, size: [1.0; 2], tint: [255; 4] }));
+            }
+        }
+        let turn = (-ahead.x).atan2(-ahead.z);
+        for b in all.boards.iter().filter(|_| c.is_some()) {
+            if far(b.at + Vec3::Y * b.high / 2.0, b.wide.hypot(b.high) / 2.0).is_some() {
+                some.push((b.pic, 0, 0, Stood { at: b.at.into(), turn, size: [b.wide, b.high], tint: b.tint }));
+            }
+        }
+        if some.is_empty() {
+            return (None, vec![]);
+        }
+        // within a batch the furthest first, so that leaves mix with what is behind them and not with the sky
+        let deep = |p: &Stood| (Vec3::from(p.at) - eye).dot(ahead);
+        some.sort_by(|a, b| (a.0, a.1, a.2).cmp(&(b.0, b.1, b.2)).then(deep(&b.3).total_cmp(&deep(&a.3))));
+        let mut batches: Vec<(usize, std::ops::Range<u32>, std::ops::Range<u32>)> = Vec::new();
+        for (i, group) in some.chunk_by(|a, b| (a.0, a.1, a.2) == (b.0, b.1, b.2)).scan(0, |at, g| { *at += g.len(); Some((*at - g.len(), g)) }) {
+            batches.push((group[0].0, all.models[group[0].1].levels[group[0].2].1.clone(), i as u32..(i + group.len()) as u32));
+        }
+        let stood: Vec<Stood> = some.iter().map(|p| p.3).collect();
+        let stood = self.gpu.device.create_buffer_init(&util::BufferInitDescriptor { label: None, contents: bytemuck::cast_slice(&stood), usage: BufferUsages::VERTEX });
+        (Some(stood), batches)
     }
 
     /// A finished picture: drawn twice the size, then halved, for clean edges.

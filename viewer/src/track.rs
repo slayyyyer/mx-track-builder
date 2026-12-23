@@ -10,12 +10,14 @@ use image::{DynamicImage, ImageFormat, ImageReader};
 use rayon::prelude::*;
 use regex::Regex;
 
+use crate::props::Props;
+
 pub const FINEST: f64 = 18.6; // pixels a foot in the finest painting of the ground
 pub const BACKDROP: [u8; 4] = [28, 30, 34, 255];
 const MOST_PIXELS: u64 = 300_000_000; // of decal pictures on the graphics card at once: 1.2 GB, before smaller copies
 const LOW_SUN: [[f32; 3]; 3] = [[-1.4, 0.85, -1.5], [1.4; 3], [0.3; 3]];
 /// What a track is made of, as far as it is drawn. A change to any of these, or to a picture beside them, is a change to it.
-const PARTS: [&str; 7] = ["terrain.hf", "terrain.png", "timing_gates", "decals", "lighting", "tileinfo", "tilemap"];
+const PARTS: [&str; 9] = ["terrain.hf", "terrain.png", "timing_gates", "decals", "lighting", "tileinfo", "tilemap", "statues", "billboards"];
 
 pub type Res<T> = Result<T, String>;
 
@@ -54,6 +56,7 @@ pub struct Track {
     pub sky: [Option<Pic>; 4], // north, east, south, west
     pub lap: Option<Vec<DVec2>>,
     pub about: Vec<DVec2>, // what a view of the whole lap has to hold
+    pub props: Props,
     pub lost: Vec<(String, usize)>, // missing pictures, and how many decals wanted each
 }
 
@@ -65,11 +68,12 @@ enum Place {
 
 type Archive = HashMap<String, (u64, u64)>;
 
-struct Finder {
+pub struct Finder {
     dir: PathBuf,
     name: String,
     game: PathBuf,
     archives: Mutex<HashMap<String, Option<(PathBuf, Archive)>>>,
+    listed: Mutex<HashMap<PathBuf, Vec<String>>>,
 }
 
 fn full(p: &Path) -> String {
@@ -146,7 +150,35 @@ impl Finder {
         file(self.dir.join(path))
     }
 
-    fn bytes(&self, name: &str) -> Option<Vec<u8>> {
+    /// The simpler models beside `name.jm`, `name_lodN.jm`, and from how far away each is drawn: 2 to the N feet.
+    pub fn levels(&self, name: &str) -> Vec<(f32, Vec<u8>)> {
+        let Some(stem) = name.len().checked_sub(3).and_then(|n| name.get(..n)) else { return vec![] };
+        let file = stem.replace('\\', "/").rsplit('/').next().unwrap_or("").to_lowercase() + "_lod";
+        let files: Vec<String> = match self.find(name) {
+            Some(Place::File(p)) => {
+                let dir = p.parent().unwrap().to_path_buf();
+                self.listed.lock().unwrap().entry(dir.clone()).or_insert_with(|| {
+                    let all = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().to_lowercase());
+                    all.filter(|n| n.contains("_lod")).collect()
+                }).clone()
+            }
+            Some(Place::Inside(..)) => {
+                let track = name.split(['/', '\\']).next().unwrap_or("").to_lowercase();
+                let kept = self.archives.lock().unwrap();
+                kept.get(&track).into_iter().flatten().flat_map(|a| a.1.keys()).filter_map(|k| k.rsplit('/').next()).filter(|n| n.contains("_lod")).map(String::from).collect()
+            }
+            None => vec![],
+        };
+        let mut out: Vec<(f32, Vec<u8>)> = files.iter().filter_map(|n| {
+            let far = n.strip_prefix(&file)?.strip_suffix(".jm")?;
+            Some((2f32.powf(far.parse().ok()?), self.bytes(&format!("{stem}_lod{far}.jm"))?))
+        }).collect();
+        out.sort_by(|a, b| a.0.total_cmp(&b.0));
+        out.dedup_by_key(|l| l.0);
+        out
+    }
+
+    pub fn bytes(&self, name: &str) -> Option<Vec<u8>> {
         match self.find(name)? {
             Place::File(p) => std::fs::read(p).ok(),
             Place::Inside(p, at, size) => {
@@ -224,7 +256,7 @@ pub fn reduce(p: Pic, by: u32) -> Pic {
     Pic { w, h, px }
 }
 
-fn re(s: &str) -> Regex {
+pub fn re(s: &str) -> Regex {
     Regex::new(s).unwrap()
 }
 
@@ -337,6 +369,24 @@ fn surfaces(f: &Finder, info: &str) -> Pic {
     Pic { w: n as u32, h: n as u32, px: cells[..n * n].iter().flat_map(|&c| colours[c as usize]).collect() }
 }
 
+/// Pictures by name, each made smaller by at least what `less` says for its size, and all of them no more than `most`
+/// pixels together.
+pub fn pictures(f: &Finder, names: &[String], less: impl Fn(usize, u32, u32) -> u32, most: u64) -> Vec<Option<Pic>> {
+    let sizes: Vec<Option<(u32, u32)>> = names.par_iter().map(|n| {
+        // the first part of a file says how large its picture is, but some keep other things there
+        let data = f.bytes(n)?;
+        reader(&data, n)?.into_dimensions().ok()
+    }).collect();
+    let mut by: Vec<u32> = sizes.iter().enumerate().map(|(i, s)| s.map_or(1, |(w, h)| less(i, w, h))).collect();
+    let cost = |i: usize, by: u32| sizes[i].map_or(0, |(w, h)| w.div_ceil(by) as u64 * h.div_ceil(by) as u64);
+    while (0..names.len()).map(|i| cost(i, by[i])).sum::<u64>() > most {
+        let big = (0..names.len()).max_by_key(|&i| cost(i, by[i])).unwrap();
+        by[big] *= 2;
+    }
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build().unwrap(); // some are hundreds of megabytes
+    pool.install(|| names.par_iter().zip(&by).with_max_len(1).map(|(n, &by)| Some(reduce(premultiplied(f.picture(n)?), by))).collect())
+}
+
 /// The decals and their pictures, each picture no finer than the closest view can show.
 fn decals(f: &Finder, text: &str) -> (Vec<Decal>, Vec<Pic>, Vec<(String, usize)>) {
     let row = re(r"(?m)^[^\S\n]*\[[^\S\n]*(\S+)[^\S\n]+(\S+)[^\S\n]*\][^\S\n]+(\S+)[^\S\n]+(\S+)[^\S\n]+(\S+)[^\S\n]+@(\S+)");
@@ -354,25 +404,11 @@ fn decals(f: &Finder, text: &str) -> (Vec<Decal>, Vec<Pic>, Vec<(String, usize)>
     for d in rows.iter().filter(|d| d.high > 0.0 && d.wide > 0.0) {
         area[d.pic] = area[d.pic].max(d.high as f64 * d.wide as f64 * FINEST * FINEST);
     }
-    let sizes: Vec<Option<(u32, u32)>> = names.par_iter().map(|n| {
-        // the first part of a file says how large its picture is, but some keep other things there
-        let data = f.bytes(n)?;
-        reader(&data, n)?.into_dimensions().ok()
-    }).collect();
-    let mut by: Vec<u32> = sizes.iter().zip(&area).map(|(s, a)| {
-        let Some((w, h)) = *s else { return 1 };
-        let half = ((w as f64 * h as f64 / a.max(1.0)).log2() / 2.0).floor().clamp(0.0, 7.0) as u32;
+    let less = |i: usize, w: u32, h: u32| {
+        let half = ((w as f64 * h as f64 / area[i].max(1.0)).log2() / 2.0).floor().clamp(0.0, 7.0) as u32;
         (1 << half).max(w.max(h).div_ceil(8192).next_power_of_two())
-    }).collect();
-    let cost = |i: usize, by: u32| sizes[i].map_or(0, |(w, h)| w.div_ceil(by) as u64 * h.div_ceil(by) as u64);
-    while (0..names.len()).map(|i| cost(i, by[i])).sum::<u64>() > MOST_PIXELS {
-        let big = (0..names.len()).max_by_key(|&i| cost(i, by[i])).unwrap();
-        by[big] *= 2;
-    }
-    let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build().unwrap(); // some are hundreds of megabytes
-    let pics: Vec<Option<Pic>> = pool.install(|| {
-        names.par_iter().zip(&by).with_max_len(1).map(|(n, &by)| Some(reduce(premultiplied(f.picture(n)?), by))).collect()
-    });
+    };
+    let pics = pictures(f, &names, less, MOST_PIXELS);
     let mut lost: Vec<(String, usize)> = names.iter().enumerate().filter(|(i, _)| pics[*i].is_none())
         .map(|(i, n)| (n.clone(), rows.iter().filter(|d| d.pic == i).count())).collect();
     lost.sort_by_key(|l| std::cmp::Reverse(l.1));
@@ -384,7 +420,7 @@ fn decals(f: &Finder, text: &str) -> (Vec<Decal>, Vec<Pic>, Vec<(String, usize)>
 pub fn stamp(dir: &Path) -> Vec<(String, u64, std::time::SystemTime)> {
     let mut out: Vec<_> = std::fs::read_dir(dir).into_iter().flatten().flatten().filter_map(|e| {
         let name = e.file_name().to_string_lossy().to_lowercase();
-        let ours = PARTS.contains(&name.as_str()) || [".png", ".jpg", ".ppm"].iter().any(|x| name.ends_with(x));
+        let ours = PARTS.contains(&name.as_str()) || [".png", ".jpg", ".ppm", ".jm"].iter().any(|x| name.ends_with(x));
         let m = e.metadata().ok()?;
         ours.then(|| Some((name, m.len(), m.modified().ok()?)))?
     }).collect();
@@ -393,8 +429,8 @@ pub fn stamp(dir: &Path) -> Vec<(String, u64, std::time::SystemTime)> {
 }
 
 impl Track {
-    pub fn load(dir: &Path, name: &str, game: &Path) -> Res<Track> {
-        let f = Finder { dir: dir.into(), name: name.into(), game: game.into(), archives: Default::default() };
+    pub fn load(dir: &Path, name: &str, game: &Path, props: bool) -> Res<Track> {
+        let f = Finder { dir: dir.into(), name: name.into(), game: game.into(), archives: Default::default(), listed: Default::default() };
         let text = |n: &str| -> String {
             std::fs::read(dir.join(n)).map(|b| b.iter().map(|&c| c as char).collect()).unwrap_or_default()
         };
@@ -429,9 +465,11 @@ impl Track {
             }
             sky
         };
-        let ((ground, (decals, pics, lost)), (sky, bare)) = rayon::join(
+        let ((ground, (decals, pics, lost)), ((sky, bare), mut stands)) = rayon::join(
             || rayon::join(ground, || decals(&f, &text("decals"))),
-            || rayon::join(skies, || surfaces(&f, &text("tileinfo"))));
+            || rayon::join(|| rayon::join(skies, || surfaces(&f, &text("tileinfo"))), || {
+                if props { Props::load(&f, &text("statues"), &text("billboards"), &text("timing_gates")) } else { Props::default() }
+            }));
         let (n, h) = ground?;
         let world = (n - 1) as f64 * scale;
         let (lap, gates) = timing(&text("timing_gates"));
@@ -442,7 +480,12 @@ impl Track {
             l.iter().chain(&gates).flat_map(|&p| [DVec2::X, -DVec2::X, DVec2::Y, -DVec2::Y]
                 .map(|q| (p + 25.0 * q).clamp(DVec2::ZERO, DVec2::splat(world)))).collect()
         });
-        Ok(Track { name: name.into(), n, h, scale, world, decals, pics, bare, sun: sun(&light), sky, lap, about, lost })
+        let mut t = Track { name: name.into(), n, h, scale, world, decals, pics, bare, sun: sun(&light), sky, lap, about, props: Props::default(), lost };
+        let ground = |at: glam::Vec3| t.height(DVec2::new(at.x as f64, at.z as f64)) as f32;
+        stands.props.iter_mut().for_each(|p| p.at.y += ground(p.at)); // heights are given from the ground
+        stands.boards.iter_mut().for_each(|b| b.at.y += ground(b.at));
+        t.props = stands;
+        Ok(t)
     }
 
     pub fn light(&self, low: bool) -> [[f32; 3]; 3] {

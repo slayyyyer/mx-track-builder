@@ -125,21 +125,23 @@ def cmd_preview(a):
             raise viewer.Unavailable("--no-gpu was given")
         shots = named(a.view, out, name, a.low_sun)
         os.makedirs(out, exist_ok=True)
-        files, lost = list(shots.values()), viewer.stills(src, shots, name, low_sun=a.low_sun)
+        files, (lost, gone) = list(shots.values()), viewer.stills(src, shots, name, low_sun=a.low_sun)
     except viewer.Unavailable as e:
         print(f"note     drawn the slow way, without the graphics card: {e}")
-        files, lost = preview(src, a.view, out, name, low_sun=a.low_sun)
+        files, lost, gone = preview(src, a.view, out, name, low_sun=a.low_sun)
     print(f"drew {src}")
     for f in files:
         print(f"picture {f}")
     for ref, n in lost.most_common():
         print(f"note     {n} decal(s) left out: {ref} is missing or damaged")
+    for ref, n in gone.most_common():
+        print(f"note     {n} prop(s) left out: {ref} is missing or damaged")
 
 
 def cmd_fly(a):
     from mxslib import viewer
     src, name = shown(a)
-    viewer.fly(src, name, a.at, a.low_sun)
+    viewer.fly(src, name, a.at, a.low_sun, a.play)
     print(f"showing {src} in a window. It loads the track again by itself after every change to that folder")
 
 
@@ -193,7 +195,7 @@ def main():
     c.add_argument("--limit", type=int, help="only the most recently ridden")
     c = add("pieces", lambda a: measure.pieces(folder(a.name)), "list the models, decals and surfaces a track uses", track=False)
     c.add_argument("name")
-    c = add("preview", cmd_preview, "draw a track without opening the game: its height map, decals and light", track=False)
+    c = add("preview", cmd_preview, "draw a track without opening the game: its height map, decals, props and light", track=False)
     c.add_argument("track", help="an installed track, a track folder, or a track file (.yaml) that has been built")
     c.add_argument("--view", nargs="+", default=["above", "south"], metavar="VIEW",
                    help="any of: above; south, west, north or east, the side to see the whole lap from; or a distance into "
@@ -205,6 +207,7 @@ def main():
     c = add("fly", cmd_fly, "open a window to fly around a track in, without opening the game", track=False)
     c.add_argument("track", help="an installed track, a track folder, or a track file (.yaml) that has been built")
     c.add_argument("--at", type=float, metavar="FEET", help="start at this distance into the lap (default: over the south side)")
+    c.add_argument("--play", action="store_true", help="start riding the lap at once; the space bar pauses")
     c.add_argument("--low-sun", action="store_true", help="light it from low in the north-west; L in the window changes it")
     c.add_argument("--out", help="for a track file: the folder it was built in, if not beside it")
     c = add("compare", lambda a: measure.compare([folder(n) for n in a.names]) and None,

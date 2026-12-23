@@ -58,7 +58,9 @@ pub struct Shown<'a> {
     pub at: f64,
     pub dot: Option<(f32, f32)>, // where that is in the window, 0 to 1 across and down, when seen from afar
     pub low: bool,
+    pub props: bool,
     pub speed: f64,
+    pub ride: Option<(bool, f64, f64)>, // if it can be ridden: riding now, feet a second, times a rider's pace
     pub note: &'a str,
 }
 
@@ -67,6 +69,8 @@ pub struct Ask {
     pub feet: Option<f64>,
     pub view: Option<&'static str>,
     pub low: Option<bool>,
+    pub props: Option<bool>,
+    pub play: Option<bool>,
 }
 
 fn fade(p: &Painter, r: Rect, top: Color32, bottom: Color32) {
@@ -120,6 +124,9 @@ pub fn show(ctx: &Context, s: &Shown) -> Ask {
                 }
             }
             ui.add_space(12.0);
+            if button(ui, "Props", s.props) {
+                ask.props = Some(!s.props);
+            }
             if button(ui, "Low sun", s.low) {
                 ask.low = Some(!s.low);
             }
@@ -199,11 +206,44 @@ pub fn show(ctx: &Context, s: &Shown) -> Ask {
     // the ground it stands on
     back.rect_filled(Rect::from_min_max(pos2(all.left(), ground), all.max), 0.0, SAND);
     let mid = ground + BAND / 2.0;
-    let speed = back.layout_no_wrap(format!("{:.0} ft/s", s.speed), font("bold", 14.0), ON_SAND);
+    let playing = s.ride.is_some_and(|r| r.0);
+    let said = match s.ride {
+        Some((true, v, pace)) if (pace - 1.0).abs() < 0.01 => format!("{:.0} mph", v * 3600.0 / 5280.0),
+        Some((true, v, pace)) => format!("{pace:.1}x  {:.0} mph", v * 3600.0 / 5280.0),
+        _ => format!("{:.0} ft/s", s.speed),
+    };
+    let speed = back.layout_no_wrap(said, font("bold", 14.0), ON_SAND);
     let end = all.right() - EDGE - speed.size().x;
     back.galley(pos2(end, mid - speed.size().y / 2.0), speed, ON_SAND);
     let mut x = all.left() + EDGE;
-    for (key, does) in [("Hold mouse", "look"), ("W A S D", "fly"), ("Q E", "down, up"), ("Shift", "faster"), ("Wheel", "speed"), ("L", "low sun"), ("H", "hide all this")] {
+    if s.ride.is_some() {
+        let r = Rect::from_min_size(pos2(x, mid - 14.0), vec2(82.0, 28.0));
+        Area::new(Id::new("play")).order(Order::Middle).fixed_pos(r.min).constrain(false).show(ctx, |ui| {
+            let (_, got) = ui.allocate_exact_size(r.size(), Sense::click());
+            let (ground, ink) = if got.hovered() { (PINK, ON_PINK) } else { (NIGHT, INK) };
+            let r = if got.is_pointer_button_down_on() { r.translate(vec2(0.0, 1.0)) } else { r };
+            let (p, c) = (ui.painter(), pos2(r.left() + 17.0, r.center().y));
+            p.rect_filled(r, RADIUS, ground);
+            if playing {
+                for x in [-3.0, 3.0] {
+                    p.rect_filled(Rect::from_center_size(c + vec2(x, 0.0), vec2(3.0, 10.0)), 0.0, ink);
+                }
+            } else {
+                p.add(Shape::convex_polygon(vec![c + vec2(5.0, 0.0), c + vec2(-4.0, 5.5), c + vec2(-4.0, -5.5)], ink, Stroke::NONE));
+            }
+            p.text(pos2(r.left() + 29.0, r.center().y), Align2::LEFT_CENTER, if playing { "Pause" } else { "Play" }, font("bold", 14.0), ink);
+            if got.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                ask.play = Some(!playing);
+            }
+        });
+        x = r.right() + 24.0;
+    }
+    let keys: &[(&str, &str)] = if playing {
+        &[("Space", "pause"), ("Hold mouse", "look aside"), ("Wheel", "pace"), ("W A S D", "fly off"), ("P", "props"), ("L", "low sun"), ("H", "hide all this")]
+    } else {
+        &[("Space", "play"), ("Hold mouse", "look"), ("W A S D", "fly"), ("Q E", "down, up"), ("Shift", "faster"), ("Wheel", "speed"), ("P", "props"), ("L", "low sun"), ("H", "hide all this")]
+    };
+    for &(key, does) in &keys[(s.ride.is_none() as usize)..] {
         let key = back.layout_no_wrap(key.into(), font("bold", 14.0), ON_SAND);
         let does = back.layout_no_wrap(does.into(), font("regular", 14.0), ON_SAND);
         let (a, b) = (key.size(), does.size());
@@ -242,7 +282,7 @@ mod tests {
         fn does(&mut self, events: Vec<Event>) -> Ask {
             let mut ask = Ask::default();
             let input = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 760.0))), events, ..Default::default() };
-            let shown = Shown { name: "Test", ready: true, hills: &self.hills, at: self.at, dot: None, low: false, speed: 120.0, note: "" };
+            let shown = Shown { name: "Test", ready: true, hills: &self.hills, at: self.at, dot: None, low: false, props: true, speed: 120.0, ride: (!self.hills.is_empty()).then_some((false, 60.0, 1.0)), note: "" };
             let _ = self.ctx.run(input, |ctx| ask = show(ctx, &shown));
             self.at = ask.feet.unwrap_or(self.at);
             ask
@@ -285,15 +325,19 @@ mod tests {
     fn the_buttons_ask_and_the_track_itself_does_not() {
         let mut m = Mouse::new(4001);
         let mut asked = Vec::new();
-        for x in (700..1270).step_by(8) {
+        for x in (620..1270).step_by(8) {
             m.to(x as f32, 38.0);
             m.press(x as f32, 38.0, true);
             let a = m.press(x as f32, 38.0, false);
             asked.extend(a.view);
+            asked.extend(a.props.map(|on| if on { "props" } else { "no props" }));
             asked.extend(a.low.map(|low| if low { "low" } else { "own" }));
         }
         asked.dedup();
-        assert_eq!(asked, ["above", "south", "west", "north", "east", "low"]);
+        assert_eq!(asked, ["above", "south", "west", "north", "east", "no props", "low"]);
+        m.to(60.0, 740.0);
+        m.press(60.0, 740.0, true);
+        assert_eq!(m.press(60.0, 740.0, false).play, Some(true));
         m.to(500.0, 300.0);
         assert!(!m.ctx.wants_pointer_input());
         m.press(500.0, 300.0, true);

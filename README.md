@@ -8,7 +8,9 @@ A plugin for Claude Code and Codex that makes MX Simulator tracks, supercross an
 
 To see a track without opening the game, ask for a preview. It draws the height map with its decals and props on, in the track's own light or under a low sun that brings out the jumps, for a track you are building or any you have installed: the whole map from above, the whole lap from one side, or a close-up of any spot. Shadows of trees, banners and other objects are left out.
 
-Or ask to fly around it: that opens a window with the same view of the track, where you go anywhere, jump along the lap and switch the low sun and the props on and off. Its play button rides the lap for you at a race pace, over the jumps as they would throw you. C saves a screenshot to your Pictures folder, and V saves a video of the whole lap to your Videos folder while you go on looking around. Or ask for a video of a lap, or of some seconds of it. It loads the track again after every rebuild. Previews and the window use the graphics card; without one that can, previews are still drawn, only slower.
+Or ask to fly around it: that opens a window with the same view of the track, where you go anywhere, jump along the lap and switch the low sun and the props on and off. Its play button rides the lap for you at a race pace, over the jumps as they would throw you. C saves a screenshot to your Pictures folder, and V saves a video of the whole lap to your Videos folder while you go on looking around. Or ask for a video of a lap, or of some seconds of it. The window loads the track again after every rebuild. All of this uses the graphics card. Without one that can, previews are still drawn, only slower, but there is no window and no video.
+
+![The window riding a lap of an outdoor track: buttons for the views, props and low sun at the top, the lap's hills to drag along at the bottom](viewer/window.jpg)
 
 Sizes come from measuring real tracks, and every build is checked for blocked lanes, missing files, steps in the ground and whoops too steep to skim.
 
@@ -52,6 +54,17 @@ python scripts/mxs.py fly examples/outdoor.yaml --out .
 python scripts/mxs.py install examples/outdoor.yaml --out .
 python scripts/mxs.py loadtest examples/outdoor.yaml
 ```
+
+`preview`, `fly` and `video` also take the name of any installed track:
+
+```
+python scripts/mxs.py preview NAME --view above south 1200 --low-sun
+python scripts/mxs.py fly NAME --play
+python scripts/mxs.py video NAME
+python scripts/mxs.py video NAME --at 1200 --seconds 20
+```
+
+A `--view` is `above`, a side (`south`, `west`, `north` or `east`) or feet into the lap. `--low-sun` works with all three. `video` saves the whole lap as an MP4 unless `--at` and `--seconds` pick a part; it is 1920 pixels wide and about 2 MB a second, and `--width 1280` makes it smaller. Pictures and videos go into the current folder, or the one `--out` names.
 
 Every field is described in [track-file.md](mx-track-builder/references/track-file.md).
 

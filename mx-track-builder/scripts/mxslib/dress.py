@@ -676,6 +676,12 @@ def tilemap(t):
         T[wide & (s >= a) & (s < s0)] = ent
         T[wide & (s > s1) & (s <= b)] = ex
         T[wide & (s >= s0) & (s <= s1)] = main
+        own = P["surfaces"].get("whoops") if leg.surface == "dirt" else None
+        for g in {i.group for i in leg.items if own and i.name == "whoop"}:   # whoops among jumps: their own surface
+            its = [i for i in leg.items if i.group == g]
+            a, b = its[0].at, its[-1].end
+            for lo, hi, tile in ((a - 3, a, own[1]), (a, b, own[0]), (b, b + 3, own[2])):
+                T[wide & (s >= max(lo, s0)) & (s < min(hi, s1))] = tile
     st = t.start
     q, lat = st.local(TX, TZ)
     T[(q < 1) & (q > -9) & (np.abs(lat) < st.gates * st.pitch / 2 + 2)] = P["gate_pad"]

@@ -25,7 +25,7 @@ Each lane has `from` and `to` points. Corners between them are worked out:
 - **90:** the next lane starts the same distance across as it does along (28 ft and 28 ft gives a 28 ft radius).
 - `turn_in: {berm: 6}` sets the berm height of the corner leading into that lane. `turn_in` with `center, radius, facing, sweep, berm` sets the corner by hand; `facing` is the direction the berm bulges, 0 = +x, 90 = +z.
 
-`surface` is `dirt` (default), `whoops` or `sand`.
+`surface` is `dirt` (default), `whoops` or `sand`. Set `whoops` on a lane that is all whoops; whoops among the jumps of a `dirt` lane get that surface by themselves.
 
 `wear: {bumps: 1, ruts: 1}` (top level) roughs up the racing line: rounded braking bumps scattered over the last 70 ft before each corner, smaller chop over the first 45 ft after it, and 2 or 3 U-shaped ruts through each corner that open as a wide shallow funnel, then narrow and deepen. At 1 the bumps are about 7 ft long and 0.3 to 0.7 ft tall (as measured on hand-made tracks) and the ruts about 5 ft wide and 0.35 to 0.9 ft deep; 0 is none, up to 3. Jumps and whoops stay smooth. `soft_inside: 1` (0 to 1, default 0) smooths each rut's edge on the corner's inside, where a rider found it caught the bike: that wall eases out over up to twice the width and the raised lip on that side goes, at the same depth.
 

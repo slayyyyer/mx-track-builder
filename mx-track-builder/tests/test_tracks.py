@@ -249,6 +249,31 @@ class Supercross(Base):
         with self.assertRaises(SpecError):
             Track(self.spec(d))
 
+    def test_whoops_among_jumps_lie_on_the_whoops_surface(self):
+        """Whoops in a lane of jumps wear like the whoops in a lane of their own; the jumps beside them do not."""
+        d = load("sx")
+        lane = d["lanes"][3]
+        jumps = [{"shape": "single", "at": 10}, {"shape": "single", "at": 230}]
+
+        def surfaces(features):
+            lane["features"] = features
+            t = Track(self.spec(d))
+            T, leg = dress.tilemap(t), t.legs[3]
+            at = lambda s, side=0: int(T[tuple(int(v / (2 * t.scale)) for v in leg.at(s, side)[::-1])])
+            return t, T, leg, at
+        t, T, leg, at = surfaces(jumps + [{"whoops": 6, "at": 80, "height": 2.9, "spacing": 20}])
+        num = t.pack["tiles"]["surfaces"]
+        a, b = (f(getattr(i, k) for i in leg.items if i.name == "whoop") for f, k in ((min, "at"), (max, "end")))
+        for side in (-12, 0, 12):                    # the whole width that is ridden
+            self.assertEqual({at(s, side) for s in np.arange(a + 1, b - 1, .5)}, {num["whoops"][0]})
+        self.assertEqual((at(a - 1.5), at(b + 1.5)), tuple(num["whoops"][1:]))
+        self.assertEqual({at(s) for s in (20, 40, 60, 210, 240, 255)}, {num["dirt"][0]})
+        _, plain, _, _ = surfaces(jumps)
+        changed = np.argwhere(T != plain) + .5       # nothing outside the set and its two edges
+        s, _ = leg.coords(changed[:, 1] * 2 * t.scale, changed[:, 0] * 2 * t.scale)
+        self.assertGreater(s.min(), a - 4)
+        self.assertLess(s.max(), b + 4)
+
     def test_gate_skin_repaints_the_starting_gates(self):
         os.makedirs(os.path.join(self.dir, "art"))
         Image.new("RGBA", (64, 64), (255, 0, 160, 255)).save(os.path.join(self.dir, "art", "g.png"))

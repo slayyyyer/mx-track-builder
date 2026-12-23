@@ -20,6 +20,7 @@ class Paint:
 class Art:
     def __init__(self, t, d):
         self.t, self.skins, self.models, self.paint, self.props, self.edge = t, {}, {}, [], [], []
+        self.shapes, self.mixed = {}, set()
         self.dirt = self.lighting = None
         self.files = set()
         if d is None:
@@ -36,10 +37,15 @@ class Art:
                 raise SpecError("art skin gate takes a picture, not a model")
             if isinstance(v, dict):                  # a new model as well as a new picture
                 v = dict(v)
-                self.models[role] = self.model(v.pop("model", None), f"art skin {role}")
+                if "model" in v or "mix" not in v:
+                    self.models[role] = self.model(v.pop("model", None), f"art skin {role}")
+                if "shape" in v:                     # what riders hit
+                    self.shapes[role] = self.have(v.pop("shape"), ".shp")
+                if v.pop("mix", False):
+                    self.mixed.add(role)
                 files = v.pop("texture", [])
                 if v:
-                    raise SpecError(f"art skin {role} takes model and texture, not {sorted(v)}")
+                    raise SpecError(f"art skin {role} takes model, shape, texture and mix, not {sorted(v)}")
                 v = files
             self.skins[role] = [self.look(f) for f in ([v] if isinstance(v, str) else v)]
             if not self.skins[role]:

@@ -1,4 +1,5 @@
 """Writes a complete track folder from a track file."""
+import glob
 import json
 import math
 import os
@@ -196,7 +197,8 @@ def own_assets(t, out):
     """Copy what the track borrows from other tracks into its own folder, flat, as own-<path> (from the pack's
     source) or own-<track>-<path> (from any other), together with its companions, and point the references there.
     That is whatever comes with the plugin, which riders do not have; with `own_assets: true` it is everything, so
-    the track needs no other track installed."""
+    the track needs no other track installed, and with `own_assets: false` only the plugin's own props, which are in no
+    track at all."""
     main, idx, used, done = t.pack["track"].lower(), {}, {}, {}
 
     def index(folder):
@@ -217,7 +219,7 @@ def own_assets(t, out):
 
     def place(m):
         src = m[1].lower()
-        if src == t.name.lower() or not (t.own_assets or bundled(src)):
+        if src == t.name.lower() or not (t.own_assets or bundled(src)) or t.own_assets is False and src != "mx-track-builder":
             return m[0]
         for folder in scenery(src):
             files, fam = index(folder)
@@ -269,7 +271,9 @@ def build(spec, outdir):
                             **({"reworked_from": t.base.name} if t.base else {})}, indent=1))
     H, D = terrain.build(t)
     t.D = D
-    lo, hi = (-3.0 if t.wear else -1.0, 12.0) if t.kind == "sx" else (math.floor(H.min()) - 1.0, math.ceil(H.max()) + 1.0)
+    lo, hi = math.floor(H.min()) - 1.0, math.ceil(H.max()) + 1.0
+    if t.kind == "sx":
+        lo, hi = -3.0 if t.wear else -1.0, hi if t.ground.get("around") else 12.0
     if H.min() <= lo or H.max() >= hi:
         raise SpecError(f"heights {H.min():.1f} to {H.max():.1f} ft do not fit the {lo:g} to {hi:g} ft range")
     Image.fromarray(np.round((H - lo) / (hi - lo) * 65535).astype(np.uint16)).save(os.path.join(out, "terrain.png"))
@@ -301,13 +305,24 @@ def build(spec, outdir):
     tiles = dress.read(t, "tileinfo")
     for a, b in t.pack.get("tileinfo_fixes", []):
         tiles = re.sub(a, b, tiles)
+    if sx and not dress.stadium(t):
+        im, tiles = dress.bare_field(t, tiles)
+        im.save(os.path.join(out, "field.png"))
+        dress.field_edge(t).save(os.path.join(out, "field-edge.png"))
+        bumps = t.borrowed(t.pack["decals"]["floor"].replace(".png", "_tnorm.png"))
+        if os.path.exists(bumps):
+            shutil.copyfile(bumps, os.path.join(out, "field-edge_tnorm.png"))
+    else:
+        for f in glob.glob(os.path.join(out, "field*.png")):      # left by a build without the stadium
+            os.remove(f)
     write("tileinfo", tiles)
     for f in t.pack["copy_files"]:
         shutil.copyfile(t.borrowed(f), os.path.join(out, f))
+    if sx and not dress.stadium(t):
+        write("billboards", "")                      # the glow of the stadium's lights
     if t.art.lighting:
         write("lighting", t.art.lighting)
-    if t.own_assets is not False:
-        own_assets(t, out)
+    own_assets(t, out)
     pic = os.path.join(outdir, t.name + "_layout.png")
     layout_picture(t, H, pic)
     return t, out, dict(lap=t.lap(), gates=len(normal), statues=len(st), decals=len(dc),

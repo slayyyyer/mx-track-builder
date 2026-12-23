@@ -77,12 +77,30 @@ def bump(h, length, base=0.0):
     return f, length
 
 
+def wave(h, front, back, foot=0.0, base=0.0):
+    """An uneven whoop: up from `foot` to h over `front` ft, down to `base` over `back` ft. One that starts on the
+    floor goes up a nearly straight ramp."""
+    if foot:
+        def up(s):
+            return foot + (h - foot) * 0.5 * (1 - np.cos(np.pi * s / front))
+    else:
+        m = h / (front * 11 / 15)
+        up, _ = curve([(front / 3, m), (front * 7 / 15, m), (front / 5, 0)])
+
+    def f(s):
+        s = np.asarray(s, float)
+        down = base + (h - base) * 0.5 * (1 + np.cos(np.pi * (s - front) / back))
+        return np.where((s <= 0) | (s >= front + back), 0, np.where(s < front, up(s), down))
+    return f, front + back
+
+
 # Field names used in track files -> builder arguments.
 JUMP = dict(height="h", up="up", top="top", down="dn", ease_in="t_up", ease_out="t_dn")
 DECK = dict(height="h", up="up", deck="deck", lip_length="lip_len", lip="lip_deg", down="dn",
             ease_in="t_up", ease_out="t_dn", knee="knee", over="over")
 BUMP = dict(height="h", length="length", base="base")
-TYPES = {"jump": (jump, JUMP), "stepdeck": (stepdeck, DECK), "bump": (bump, BUMP)}
+WAVE = dict(height="h", front="front", back="back", foot="foot", base="base")
+TYPES = {"jump": (jump, JUMP), "stepdeck": (stepdeck, DECK), "bump": (bump, BUMP), "wave": (wave, WAVE)}
 
 
 def J(height, up, top, down, ease_in=8.0, ease_out=10.0):
@@ -119,6 +137,9 @@ PRESETS = {
     },
 }
 WHOOPS = {"sx": dict(height=2.3, spacing=19.0, valley=0.55), "mx": dict(height=2.2, spacing=34.0, valley=0.3)}
+# The way into a supercross set, as on the replicas in references/sizes.md: a long low ramp up to half height, a dip
+# almost at the floor, then a second whoop at 0.9 of full height, 2 ft further on than the others are apart.
+WAY_IN = dict(ramp=15.0, first=0.5, dip=0.2, second=0.9, further=2.0)
 
 
 def make(params):
@@ -151,6 +172,19 @@ class Item:
         return self.at + s[top[0]], self.at + s[top[-1]], float(h.max())
 
 
+def way_in(at, h, spacing, valley, clear):
+    """The first two whoops of a supercross set. The second and all after it stay on the even spacing; the ramp
+    starts before `at`, but not before `clear`, where the corner or the jump before it ends."""
+    w = WAY_IN
+    top = at + spacing / 2
+    top = min(top, max(top - w["further"], clear + w["ramp"]))
+    ramp, gap = min(w["ramp"], top - clear), at + 1.5 * spacing - top
+    first = dict(type="wave", height=w["first"] * h, front=ramp, back=.4 * gap, base=w["dip"])
+    second = dict(type="wave", height=w["second"] * h, front=.6 * gap, back=spacing / 2, foot=w["dip"], base=valley)
+    group = f"whoops@{at:g}"
+    return [Item("whoop", top - ramp, first, group=group), Item("whoop", top + .4 * gap, second, group=group, valley=valley)]
+
+
 def expand(entries, kind, presets):
     """Turn a straight's `features` list into Items. Composite entries: whoops, rhythm, double, triple."""
     out = []
@@ -169,10 +203,12 @@ def expand(entries, kind, presets):
             if count < 4:
                 raise SpecError(f"{where}: use at least 4 whoops")
             hs = [round(.565 * h, 1), round(.826 * h, 1)] + [h] * (count - 3) + [round(.826 * h, 1)]
-            for i, x in enumerate(hs):
-                base = 0.0 if i in (0, count - 1) else v
-                out.append(Item("whoop", at + i * sp, dict(type="bump", height=x, length=sp, base=base),
-                                group=f"whoops@{at:g}", valley=v))
+            its = [Item("whoop", at + i * sp, dict(type="bump", height=x, length=sp, base=v if 0 < i < count - 1 else 0.0),
+                        group=f"whoops@{at:g}", valley=v) for i, x in enumerate(hs)]
+            if kind == "sx":
+                clear = min(at, max([0.0] + [i.end for i in out if i.at < at]))
+                its[:2] = way_in(at, h, sp, v, clear)
+            out += its
             continue
         if "rhythm" in e:
             names, gap = e.pop("rhythm"), float(e.pop("gap", 3 if kind == "sx" else 10))
@@ -240,6 +276,9 @@ def profile(items, s):
         if it.name == "whoop":
             groups.setdefault(it.group, []).append(it)
     for g in groups.values():                        # whoop valleys sit a little off the floor
+        g = [i for i in g if i.valley]               # all but the first dip of a supercross set
+        if not g:
+            continue
         a, b = g[0].at + 10, g[-1].at + 10
         h = np.maximum(h, g[0].valley * smooth((s - a) / 10) * smooth((b - s) / 10))
     return h

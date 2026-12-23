@@ -17,6 +17,9 @@
  "props": "/(stage|FSX|dozer|bobcat|cam/camera)\\.jm",
  "props_min_x": 60,
  "keep_decals": "decal/(concrete|maingrass)\\.png",
+ "field": "decal/maingrass.png",
+ "hung": "/FSX\\.jm",
+ "open": {"finish": {"model": "@mx-track-builder/finish.jm", "texture": "@mx-track-builder/finish.png"}},
  "decals": {"floor": "decal/offtrack2.png", "lane": "decal/ontrack.png", "sand": "decal/sand.png"},
  "tiles": {
   "base": 0, "berm": 2, "berm_edge": 3, "berm_jump": 6, "gate_pad": 34,

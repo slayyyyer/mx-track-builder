@@ -3,6 +3,7 @@ import math
 
 import numpy as np
 from PIL import Image
+from scipy.ndimage import gaussian_filter
 
 from .shapes import SpecError, profile, smooth
 
@@ -426,12 +427,69 @@ def wear(t):
     return W * (1 - smooth(J / 0.4))
 
 
+def around(t):
+    """Hills round a supercross floor with no stadium on it: a closed ring that climbs from 20 ft outside the floor to a
+    crest near the edge of the map, `high` ft in some places and `low` in others. It stays lower where there is little
+    room, so no side is a wall, and where the light comes from, so no hill puts the lap in the shade."""
+    g, n, rng = t.ground["around"], 513, np.random.default_rng(t.seed + 70)
+    high = float(g["high"])
+    low = float(g.get("low", min(8.0, high)))
+    x0, z0, x1, z1 = t.pack["floor"]
+    beyond = lambda X, Z: np.hypot(np.maximum(np.maximum(x0 - X, X - x1), 0), np.maximum(np.maximum(z0 - Z, Z - z1), 0)) - 20
+    x = np.linspace(0, t.world, n)
+    X, Z = np.meshgrid(x, x)
+    d = np.maximum(beyond(X, Z), 0)                  # what stands beside the floor keeps those 20 ft
+    room = d + soft_min(np.minimum(X, t.world - X), np.minimum(Z, t.world - Z), 3)
+    wide = smooth((room - 60) / 90)
+    foot = .12 * (1 + noise(t.seed + 75, n, 8)) * wide       # they do not all start on one line
+    u = np.maximum(d / np.maximum(room, 1) - foot, 0) / (1 - foot)
+    a = np.arctan2(Z - (z0 + z1) / 2, X - (x0 + x1) / 2) + .16 * noise(t.seed + 71, n, 7)
+    waves = lambda ks: sum(rng.uniform(.6, 1) / k ** .4 * np.cos(k * a + rng.uniform(0, 2 * np.pi)) for k in ks)
+    tall = waves((1, 2, 3, 5, 7)) + 1.2 * wide       # the tallest stand where there is room for them
+    lo, hi = tall[d > 0].min(), tall[d > 0].max()
+    tall = smooth((tall - lo) / (hi - lo))
+    crest = .9 - .1 * wide + .05 * np.tanh(waves((3, 4, 6)))         # how far out the top is; behind it the ground falls a little
+    top = soft_min(low + (high - low) * tall, .43 * room * (1 - foot) * crest)       # about 33 degrees at the steepest
+    h = top * (smooth(u / crest) - .7 * np.maximum(u - crest, 0) ** 2 / (1 - crest))
+    h = h * (1 + .13 * noise(t.seed + 72, n, 9)) + (1.0 * noise(t.seed + 73, n, 22) + .3 * noise(t.seed + 74, n, 55)) * smooth(h / 12)
+    h = gaussian_filter(soft_min(np.maximum(h, 0), .9 * unshaded(t, X, Z)), 2.5, mode="nearest")
+    xs = np.arange(t.n) * t.scale
+    return np.maximum(upsample(h, t.n), 0) * smooth(beyond(*np.meshgrid(xs, xs)) / 6)
+
+
+def soft_min(a, b, sharp=6):
+    """The lower of the two, going over from one to the other without a crease."""
+    a, b = np.maximum(a, 1e-6), np.maximum(b, 1e-6)
+    return a / (1 + (a / b) ** sharp) ** (1 / sharp)
+
+
+def unshaded(t, X, Z):
+    """How high the ground can stand at each spot without its shadow reaching the lap or the start."""
+    from .dress import lighting, sun
+    s = sun(lighting(t))[0]
+    far = math.hypot(s[0], s[2])
+    if far < 1e-6:
+        return np.full(X.shape, 1e6)
+    wx, wz = (v if abs(v) > 1e-9 else 1e-9 for v in (-s[0] / far, -s[2] / far))       # where shadows fall
+    st = t.start
+    pts = np.vstack([t.path(8.0)] + [[st.world(q, m + k * h) for q, m, h in zip(st.q, st.lat, st.half)] for k in (-1, 1)])
+    (ax, az), (bx, bz) = pts.min(0) - 18, pts.max(0) + 18
+    across, ahead = X * -wz + Z * wx, X * wx + Z * wz
+    ends = [x * -wz + z * wx for x in (ax, bx) for z in (az, bz)]
+    q = np.clip(across, min(ends), max(ends))
+    miss = np.abs(across - q)                        # by how far a shadow from here would pass the lap
+    sx, sz = [(v + q * wz) / wx for v in (ax, bx)], [(v - q * wx) / wz for v in (az, bz)]
+    into = np.maximum(np.minimum(*sx), np.minimum(*sz))
+    out = np.maximum(np.minimum(np.maximum(*sx), np.maximum(*sz)), into)
+    return np.maximum(into - ahead, 0) * s[1] / far + .6 * (np.maximum(ahead - out, 0) + miss)
+
+
 def build(t):
     """Returns heights in feet and, outdoors, each pixel's distance to the racing line."""
     H = obstacles(t)
     W = wear(t) if t.wear else 0
     if t.kind == "sx":
-        return blur(H) + W, None
+        return blur(H) + W + (around(t) if t.ground.get("around") else 0), None
     G, D = outdoor_ground(t)
     H = blur(H, 1.6)
     rough = (noise(t.seed + 50, t.n, 260) * 0.25 + noise(t.seed + 51, t.n, 700) * 0.1) * float(t.ground.get("rough", 1))

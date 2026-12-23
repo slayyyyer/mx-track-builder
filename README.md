@@ -2,7 +2,7 @@
 
 A plugin for Claude Code and Codex that makes MX Simulator tracks, supercross and outdoor. Ask for a track, ride it, say what felt wrong, and it gets changed.
 
-- **build-track** lays out a track from one short YAML file of straights, corners and jumps, or of points a flowing outdoor lap rounds, then builds everything the game needs: terrain, dirt, gates, blocks or trees, and a picture from above. It can also rebuild an outdoor track you already have: a new lap on its ground, among its scenery, beside the original.
+- **build-track** lays out a track from one short YAML file of straights, corners and jumps, or of points a flowing outdoor lap rounds, then builds everything the game needs: terrain, dirt, gates, blocks or trees, and a picture from above. A supercross track stands in a stadium, or out in the open with hills round it. It can also rebuild an outdoor track you already have: a new lap on its ground, among its scenery, beside the original.
 - **tune-track** turns feedback like "can't skim the whoops" into the right change.
 - **measure-tracks** reads jumps and whoops off the tracks you already have, and `compare` says how much alike two tracks ride.
 

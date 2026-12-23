@@ -39,6 +39,7 @@ class Statues:
     def __init__(self, t):
         self.t, self.out, self.root, self.used = t, [], t.pack["track"], {}
         self.rng = np.random.default_rng(t.seed + 11)  # which size of a plant, apart from every other choice
+        self.mix = np.random.default_rng(t.seed + 13)  # which of the track's own pictures, where they are mixed
 
     def ref(self, p):
         """A pack path: in the source track, or `@other_track/...` for one borrowed from another track."""
@@ -47,8 +48,25 @@ class Statues:
     def has(self, role):
         return role in self.t.pack["statues"]
 
+    def skin(self, role, own, x, z):
+        """The track's own artwork: in turn or, where it is mixed, at random. Then it is one of those used least that
+        is not within 30 ft already or, with too few for that, the one that is furthest off."""
+        if role not in self.t.art.mixed:
+            k = self.used[role] = self.used.get(role, -1) + 1
+            return own[k % len(own)]
+        used = self.used.setdefault(role, {f: [] for f in own})
+        off = {f: min((math.hypot(a - x, b - z) for a, b in used[f]), default=math.inf) for f in own}
+        free = [f for f in own if off[f] >= 30] or [max(own, key=off.get)]
+        few = min(len(used[f]) for f in free)
+        free = [f for f in free if len(used[f]) <= few + 2]
+        f = free[int(self.mix.integers(len(free)))]
+        used[f].append((x, z))
+        return f
+
     def put(self, x, z, ang, role, tex=None, y=0.0):
         r = self.t.pack["statues"][role]
+        if self.t.kind == "sx" and not stadium(self.t):
+            r = self.t.pack.get("open", {}).get(role, r)     # what hangs in the stadium stands on the ground without it
         if "parts" in r:                             # several models with their own pictures, in one or more sizes
             k = int(self.rng.integers(len(r["models"])))
             stem, lift = r["models"][k], (r.get("y") or [0.0] * len(r["models"]))[k]
@@ -57,12 +75,11 @@ class Statues:
                 self.out.append(f"[{x:.6f} {y + lift:.6f} {z:.6f}] {half_turn(ang):.6f} {self.ref(stem + suffix)} {self.ref(png)} {tail}")
             return
         png, shp = tex or r["texture"], r.get("shape")
-        own, jm = self.t.art.skins.get(role), self.t.art.models.get(role)
-        if own and not png.startswith("@"):          # the track's own artwork, in turn
-            k = self.used[role] = self.used.get(role, -1) + 1
-            png = self.t.art.ref(own[k % len(own)])
+        own, jm, solid = (d.get(role) for d in (self.t.art.skins, self.t.art.models, self.t.art.shapes))
+        if own and not png.startswith("@"):
+            png = self.t.art.ref(self.skin(role, own, x, z))
         png = self.ref(png)
-        tail = self.ref(shp) if shp and not jm else "null"
+        tail = self.t.art.ref(solid) if solid else self.ref(shp) if shp and not jm else "null"
         model = self.t.art.ref(jm) if jm else self.ref(r["model"])
         self.out.append(f"[{x:.6f} {y:.6f} {z:.6f}] {half_turn(ang):.6f} {model} {png} {tail}")
 
@@ -85,6 +102,58 @@ def start_lap_side(t):
 
 
 # ------------------------------------------------------------------ supercross
+def stadium(t):
+    """Whether the pack's stadium stands round the track. `stadium: false` leaves it out."""
+    v = t.dress.get("stadium", True)
+    if not isinstance(v, bool):
+        raise SpecError("dress: stadium is true or false")
+    if not v and "field" not in t.pack:
+        raise SpecError(f"pack {t.pack_name} names no field, the ground to lay where its stadium stood; see references/packs.md")
+    return v
+
+
+def field(t):
+    """The ground round a supercross floor with no stadium on it: grass out to every edge, the dirt fraying into it."""
+    P, rng, out = t.pack, np.random.default_rng(t.seed + 17), []
+    x0, z0, x1, z1 = P["floor"]
+    any_way = lambda: rng.uniform(-math.pi, math.pi)
+    for x in np.arange(0, t.world + 15, 30.0):
+        for z in np.arange(0, t.world + 15, 30.0):
+            if not (x0 + 20 < x < x1 - 20 and z0 + 20 < z < z1 - 20):
+                out.append(decal(x + rng.uniform(-6, 6), z + rng.uniform(-6, 6), any_way(), rng.uniform(56, 76),
+                                 f"@{P['track']}/{P['field']}"))
+    for a, b, ox, oz in (((x0, z0), (x1, z0), 0, -1), ((x1, z0), (x1, z1), 1, 0), ((x1, z1), (x0, z1), 0, 1), ((x0, z1), (x0, z0), -1, 0)):
+        L, p1 = math.dist(a, b), rng.uniform(0, 2 * math.pi)
+        for s in np.arange(0, L, 11.0):              # the edge wanders in and out
+            q, size = 5 + 6 * math.sin(s / 24 + p1) + rng.uniform(-6, 6), rng.uniform(34, 64)
+            out.append(decal(a[0] + (b[0] - a[0]) * s / L + ox * q, a[1] + (b[1] - a[1]) * s / L + oz * q, any_way(), size,
+                             f"@{t.name}/field-edge.png"))
+    return out
+
+
+def field_edge(t):
+    """The floor's dirt as a patch with a ragged outline, to lay along its edge: the pack's own picture is a round disc."""
+    with Image.open(t.borrowed(t.pack["decals"]["floor"])) as im:
+        a = np.array(im.convert("RGBA").resize((1024, 1024), Image.LANCZOS))
+    n = a.shape[0]
+    full = np.array([(a[k:n - k, k:n - k, 3] > 250).all() for k in range(n // 2)])
+    k = min(int(full.argmax()) + 2, n // 2 - 8)      # the largest square of it that is dirt all through, mirrored on
+    a = np.pad(a[k:n - k, k:n - k], ((k, k), (k, k), (0, 0)), "symmetric")
+    y, x = np.mgrid[:n, :n] / (n - 1) - .5
+    rough = sum(w * noise(t.seed + 80 + k, n, c) for k, (c, w) in enumerate(((5, 1.0), (11, .6), (24, .4), (60, .25))))
+    r = np.hypot(x, y)
+    a[..., 3] = (255 * smooth(((.31 - r) / .1 + 1.5 * rough) / .5 + .5) * smooth((.49 - r) / .05)).astype(np.uint8)
+    return Image.fromarray(a)
+
+
+def bare_field(t, tiles):
+    """One pixel's worth of that grass, for the ground under its paint, and the surfaces with it as the usual one."""
+    with Image.open(t.borrowed(t.pack["field"])) as im:
+        a = np.asarray(im.convert("RGBA")).reshape(-1, 4)
+    colour = a[a[:, 3] > 250][:, :3].mean(0).round().astype(int).tolist()
+    return Image.new("RGB", (16, 16), tuple(colour)), re.sub(r"(?m)^texture @\S+", f"texture @{t.name}/field.png", tiles, count=1)
+
+
 def sx_statues(t):
     S, P, st = Statues(t), t.pack, t.start
     colours, off = P["block_colours"] * 9, P["block_offset"]
@@ -147,7 +216,9 @@ def sx_statues(t):
         clear = x < box[0] or x > box[2] or z < box[1] or z > box[3]
         if any(d.search(l) for d in drop):           # props the track file leaves out, by model name
             continue
-        if re.search(P["shell"], l) or (x > P["props_min_x"] and clear and re.search(P["props"], l)):
+        if not stadium(t) and "hung" in P and re.search(P["hung"], l):
+            continue
+        if stadium(t) and re.search(P["shell"], l) or (x > P["props_min_x"] and clear and re.search(P["props"], l)):
             S.out.append(l.strip())
     return S.out
 
@@ -184,7 +255,7 @@ def sx_decals(t):
                 for q in (-9, 0, 9):
                     ds = rng.uniform(-2, 2)
                     out.append((*leg.at(s + ds, q + rng.uniform(-1.5, 1.5)), "sand"))
-    keep = [l.strip() for l in read(t, "decals").splitlines() if l.strip() and re.search(P["keep_decals"], l)]
+    keep = [l.strip() for l in read(t, "decals").splitlines() if l.strip() and re.search(P["keep_decals"], l)] if stadium(t) else field(t)
     return keep + [decal(x, z, rng.uniform(-math.pi, math.pi), 36 if k == "floor" else 24,
                          f"@{P['track']}/{P['decals'][k]}") for x, z, k in out]
 

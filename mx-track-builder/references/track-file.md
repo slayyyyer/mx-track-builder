@@ -117,7 +117,7 @@ base:
 | `{shape: single, at: 4, height: 2, up: 13}` | A preset with changes, here only |
 | `{rhythm: [single, single, table], at: 2, gap: 1}` | Jumps one after another, `gap` ft from the end of one to the start of the next (default 3 sx, 10 mx). An entry can carry changes: `{shape: single, height: 3}` |
 | `{shape: roller, at: 30, count: 6, every: 28}` | A row |
-| `{whoops: 12, at: 18, height: 2.3, spacing: 19}` | A set that builds up over two and tapers on the last |
+| `{whoops: 12, at: 18, height: 2.3, spacing: 19}` | A set that tapers on the last. The way in, in supercross: a long low ramp that starts about 7 ft before `at` and tops out at half height, a dip almost to the floor, a nearly full whoop, then even ones. Outdoors it builds up over two |
 | `{shape: double, at: 75, gap: 76, height: 6.5}` | mx only; gap is lip to landing crest |
 | `{shape: double, at: 75, gap: 66, landing: {height: 4.5, down: 24}}` | One double's or triple's own `lip`, `middle` or `landing`, changed from the preset; the others keep it |
 | `{shape: triple, at: 60, gap: 112}` | mx only; gap is first lip to last landing crest |
@@ -147,12 +147,13 @@ art:
   skins:                               # replace the borrowed logos; a list is used in turn
     banner: [a.png, b.png]
     finish: finish.png
+    block: {model: bale.jm, shape: bale.shp, texture: [a.png, b.png, c.png], mix: true}   # another block, pictures at random
   paint:
     - {image: robot.png, xz: [700, 520], size: 270, turn: 12}   # on the grass; turn is clockwise
     - {image: send.png, straight: 2, at: 86, size: 24, side: 0} # on the track, upright to the rider
 ```
 
-`skins` takes any prop name under `statues` in the pack, and `gate` for the starting gates (a picture only, laid out like the pack's gate texture). Start from the borrowed texture so the picture lands in the right place: an outdoor banner has two cloth strips, one per side. Paint pictures are square with see-through backgrounds. Every side must be 32, 64 ... 4096 px. Bump and shine maps beside a picture in the art folder (`dirt_norm.png`, `_spec`, `_tnorm`, `_tspec`) go with it. Trees and grass keep clear of `xz` paint, and `check` notes any that laps onto the riding line. Takeoff paint reads best about 11 ft before the crest. Draw original artwork; leave out real company logos.
+`skins` takes any prop name under `statues` in the pack, and `gate` for the starting gates (a picture only, laid out like the pack's gate texture). `mix: true` picks from the list at random instead of in turn: each about equally often, never the same one twice within 30 ft when there are enough of them. Start from the borrowed texture so the picture lands in the right place: an outdoor banner has two cloth strips, one per side. Paint pictures are square with see-through backgrounds. Every side must be 32, 64 ... 4096 px. Bump and shine maps beside a picture in the art folder (`dirt_norm.png`, `_spec`, `_tnorm`, `_tspec`) go with it. Trees and grass keep clear of `xz` paint, and `check` notes any that laps onto the riding line. Takeoff paint reads best about 11 ft before the crest. Draw original artwork; leave out real company logos.
 
 To change the whole world rather than just the signs:
 
@@ -175,13 +176,24 @@ art:
 ```
 
 - **Models** are text: `JM1`, a line of five numbers (`0 0 0 0 0`), a line with the vertex and triangle counts, then one `x y z nx ny nz u v` line per vertex and one index per line, three per triangle. Feet, y up, +z forward. Give glowing parts normals that point straight up so they stay bright. The outdoor finish prop is laid out along z instead of x.
-- **Riders pass through** your own models, so keep them off the racing line unless they span it.
+- **Riders pass through** your own models, so keep them off the racing line unless they span it. A skin can bring a `shape`, a `.shp` file of what riders hit: the number of balls, then `x y z radius 1 300 20` for each, in the model's own feet.
 - **Sky pictures** are cube faces: n, e, s, w read left to right as you turn clockwise, and the foot of `u` points north.
-- **In low light jumps are hard to see.** Paint a bright band on each crest, about 3 ft deep and fading down the take-off face. Thinner lines wash out at riding height.
+- **Jumps that are hard to see need a lower sun,** about 15 to 25 deg up and along the lanes rather than across them, so that each face is lit or in shade (`preview --low-sun` shows the effect). Leave the crests unpainted: the rider had bands on them taken off again.
 
 ## Dress
 
 sx: `nets` (corner numbers with a catch net), `keep_props_outside: [x0, z0, x1, z1]` (where the stadium's own props may stay), `drop_props: [FSX, stage]` (the stadium's own props to leave out, by model file name).
+
+`stadium: false` puts the track in the open: no stands and no light towers' glow, grass outside the dirt, whose edge frays into it, and an arch that stands on the ground in place of the finish sign that hangs in the stadium. The pack's sky was painted to be seen above stands, so its horizon may be too low; give the track its own (`art: lighting`). With it, hills can stand round the floor:
+
+```yaml
+dress:
+  stadium: false
+ground:
+  around: {high: 50, low: 8}   # ft, at most 60; low is 8 unless you set it
+```
+
+The hills start 20 ft outside the floor, which stays exactly as it was, and close all the way round, with their tops near `high` in some places and `low` in others. Where there is little room (the two short sides) they stay under about 20 ft, elsewhere under about 45, so that none is steeper than about 38 degrees, and on the side the light comes from none is tall enough to shade the lap. Another `seed` moves them, along with every other random choice.
 
 mx: `trees`, `trees2`, `bushes`, `grass` (counts), `paddock: [x, z]` (top-left corner of a 200 x 180 ft parking area), `paddock_columns`. On a `line` track, and with any pack:
 

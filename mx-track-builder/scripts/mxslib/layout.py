@@ -156,6 +156,7 @@ class Track:
         self.presets = dict(PRESETS[self.kind], **(d.get("shapes") or {}))
         self.dress = d.get("dress") or {}
         self.ground = d.get("ground") or {}
+        self._around()
         self.wear = d.get("wear") or {}
         self.base = Base(self, d["base"]) if d.get("base") else None
         if self.base and self.kind != "mx":
@@ -193,6 +194,20 @@ class Track:
         if not 0 < self.finish_at < self.legs[self.finish_leg].L:
             raise SpecError("finish.at is past the end of its straight")
         self.art = Art(self, d.get("art"))
+
+    def _around(self):
+        a = self.ground.get("around")
+        if a is None:
+            return
+        if self.kind != "sx":
+            raise SpecError("ground: around is for supercross; outdoors, use hills")
+        if self.dress.get("stadium", True):
+            raise SpecError("ground: around needs dress: stadium: false, or the hills would stand in the stands")
+        if not isinstance(a, dict) or set(a) - {"high", "low"} or "high" not in a \
+                or not all(isinstance(v, (int, float)) for v in a.values()):
+            raise SpecError("ground: around takes high and low, the tallest and the lowest of the hills in ft")
+        if not 0 <= a.get("low", 0) <= a["high"] <= 60:
+            raise SpecError("ground: around: low is 0 or more, and high is no less than low and at most 60 ft")
 
     def borrowed(self, path):
         """A file of the track the scenery comes from."""

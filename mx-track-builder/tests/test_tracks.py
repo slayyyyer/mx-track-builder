@@ -20,16 +20,16 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
-from mxslib import game, measure, saf  # noqa: E402
+from mxslib import dress, game, measure, saf  # noqa: E402
 from mxslib.build import MARK, build  # noqa: E402
-from mxslib.check import check, close_pass  # noqa: E402
+from mxslib.check import check, close_pass, flights  # noqa: E402
 from mxslib.layout import SpecError, Track  # noqa: E402
-from mxslib.shapes import PRESETS, Item, expand  # noqa: E402
+from mxslib.shapes import PRESETS, Item, expand, profile  # noqa: E402
 
 EX = {k: os.path.join(ROOT, "examples", f) for k, f in (("sx", "baker-sx.yaml"), ("mx", "outdoor.yaml"),
                                                        ("angled", "angled-sx.yaml"), ("flow", "flowing.yaml"))}
 # terrain of the BakerSX the rider tuned
-BAKER_TERRAIN = "6e2e8dfbced09e48cb3128542d070996737b5898f7d4d648e7daab6deb560cca"
+BAKER_TERRAIN = "03d1cf36efbe1d66b3ba0be06b9bef859be9779e63dbeb6d9de4d8cb6e2dfeb4"
 
 
 def load(kind):
@@ -90,7 +90,48 @@ class Layout(Base):
 
     def test_whoops_expand(self):
         its = [i for leg in Track(EX["sx"]).legs for i in leg.items if i.name == "whoop"]
-        self.assertEqual([i.params["height"] for i in its], [1.3, 1.9] + [2.3] * 9 + [1.9])
+        self.assertEqual([i.params["height"] for i in its], [1.15, 2.07] + [2.3] * 9 + [1.9])
+
+
+class WhoopsWayIn(unittest.TestCase):
+    """The first two whoops of a supercross set, as on the replicas in references/sizes.md."""
+
+    def ground(self, at, kind="sx"):
+        its = expand([{"whoops": 10, "at": at, "height": 3.0, "spacing": 20}], kind, PRESETS[kind])
+        s = np.arange(0, 260, 0.1)
+        h = profile(its, s)
+        return s, h, [i for i in range(20, len(s) - 20) if h[i] == h[i - 20:i + 21].max() and h[i] > 0.6]
+
+    def test_a_long_low_ramp_leads_in(self):
+        s, h, tops = self.ground(26)
+        up = np.degrees(np.arctan(np.gradient(h, s)))
+        first, second = tops[:2]
+        start = np.flatnonzero(h > 0.02)[0]
+        self.assertAlmostEqual(h[first], 1.5, delta=0.05)
+        self.assertAlmostEqual(h[second], 2.7, delta=0.05)
+        self.assertAlmostEqual(h[tops[2]], 3.0, delta=0.02)
+        self.assertGreater(s[first] - s[start], 13)              # 13 to 16 ft of ramp
+        self.assertLess(up[:first].max(), 9)                     # at 7 to 9 deg
+        self.assertAlmostEqual(s[second] - s[first], 22, delta=0.5)
+        self.assertLess(h[first:second].min(), 0.35)             # the first dip is almost at the floor
+
+    def test_the_rest_of_the_set_stays_where_it_was(self):
+        s, h, tops = self.ground(26)
+        self.assertTrue(np.allclose(s[tops[1:]], 26 + 20 * (np.arange(1, 10) + 0.5), atol=0.15), s[tops])
+        k = (s > 26 + 40) & (s < 26 + 180)
+        wave = 0.55 + (3.0 - 0.55) * 0.5 * (1 - np.cos(2 * np.pi * (s - 26) / 20))
+        self.assertLess(np.abs(h - wave)[k].max(), 0.01)
+
+    def test_a_set_close_to_the_corner_keeps_its_ramp_on_the_straight(self):
+        s, h, tops = self.ground(2)
+        its = expand([{"whoops": 10, "at": 2, "height": 3.0, "spacing": 20}], "sx", PRESETS["sx"])
+        self.assertGreaterEqual(its[0].at, 0)
+        self.assertAlmostEqual(h[tops[0]], 1.5, delta=0.05)
+
+    def test_outdoor_whoops_are_left_alone(self):
+        its = expand([{"whoops": 6, "at": 20, "height": 2.0, "spacing": 26}], "mx", PRESETS["mx"])
+        self.assertEqual([i.at for i in its], [20 + 26 * i for i in range(6)])
+        self.assertEqual([i.length for i in its], [26] * 6)
 
 
 class Shapes(unittest.TestCase):
@@ -224,6 +265,120 @@ class Supercross(Base):
         with open(os.path.join(self.dir, d["name"], "statues"), encoding="latin-1") as h:
             self.assertNotRegex(h.read(), r"(?i)/FSX\.jm")
 
+    def test_without_the_stadium_the_track_stands_in_a_field(self):
+        d = load("sx"); d["dress"] = dict(d.get("dress") or {}, stadium=False)
+        self.assertEqual(self.problems(d), "")
+        out = os.path.join(self.dir, d["name"])
+        files = {}
+        for f in ("statues", "decals", "billboards", "tileinfo"):
+            with open(os.path.join(out, f), encoding="latin-1") as h:
+                files[f] = h.read()
+        self.assertNotRegex(files["statues"], r"(?i)stadium")
+        self.assertIn("dozer.jm", files["statues"])      # what stood on the floor stays
+        self.assertNotIn("FSX.jm", files["statues"])     # what hung from the roof does not
+        for jm in set(re.findall(r"@\S+?/(\S+\.jm)", files["statues"])):
+            with open(os.path.join(out, jm), encoding="latin-1") as h:
+                rows = h.read().splitlines()
+            low = min(float(r.split()[1]) for r in rows[3:3 + int(rows[2].split()[0])])
+            self.assertLess(low, .5, jm + " hangs in the air")
+        self.assertRegex(files["statues"], r"/\S*finish\S*\.jm")
+        self.assertEqual(files["billboards"], "")        # the glow of the stadium's lights goes with them
+        self.assertNotIn("concrete", files["decals"])
+        rows = [(*map(float, l.replace("[", "").replace("]", "").split()[:4]), l) for l in files["decals"].splitlines()]
+        grass = np.array([r[:4] for r in rows if "maingrass" in r[4]])
+        W = Track(self.spec(d)).world
+        for x, z in ((3, 3), (W - 3, 3), (3, W - 3), (W - 3, W - 3), (W / 2, 3), (3, W / 2)):
+            self.assertTrue((np.hypot(grass[:, 0] - x, grass[:, 1] - z) < grass[:, 3] * .35).any(), (x, z))
+        self.assertLess(max(k for k, r in enumerate(rows) if "maingrass" in r[4]),
+                        min(k for k, r in enumerate(rows) if "offtrack2" in r[4]))     # under the dirt, not on it
+        base = re.search(r"^name Base\n.*?^texture @(\S+)", files["tileinfo"], re.M | re.S)[1]
+        self.assertTrue(base.startswith(d["name"] + "/"), base)
+        r, g, b = Image.open(os.path.join(out, base.split("/", 1)[1])).convert("RGB").getpixel((0, 0))
+        self.assertTrue(g > r and g > b, (r, g, b))
+        edge = np.asarray(Image.open(os.path.join(out, "field-edge.png"))).astype(int)
+        seen = edge[edge[..., 3] > 10][:, :3].sum(1)     # the picture it is cut from is black where it is see-through
+        self.assertGreater(seen.min(), seen.mean() / 5)
+
+    def test_the_standing_arch_comes_along_when_nothing_else_is_copied(self):
+        d = load("sx"); d["dress"] = dict(d.get("dress") or {}, stadium=False); d["own_assets"] = False
+        _, out, _ = build(self.spec(d), self.dir)
+        with open(os.path.join(out, "statues"), encoding="latin-1") as h:
+            model, picture = re.search(r"(@\S*finish\S*\.jm) (\S+)", h.read()).groups()
+        for ref in (model, picture):                     # no rider has a track by the plugin's name
+            self.assertTrue(ref.startswith("@" + d["name"] + "/"), ref)
+            self.assertTrue(os.path.exists(os.path.join(out, ref.split("/", 1)[1])), ref)
+
+    def test_hills_stand_round_an_open_floor_and_spare_the_lap(self):
+        from mxslib import terrain
+        d = load("sx"); d["dress"] = dict(d.get("dress") or {}, stadium=False)
+        flat = terrain.build(Track(self.spec(d)))[0]
+        d["ground"] = {"around": {"high": 30, "low": 8}}
+        rise = terrain.build(Track(self.spec(d)))[0] - flat
+        self.assertTrue(25 < rise.max() < 35, rise.max())
+        d["ground"] = {"around": {"high": 60, "low": 8}}         # more than there is room for
+        t = Track(self.spec(d))
+        H = terrain.build(t)[0]
+        rise, xs = H - flat, np.arange(t.n) * t.scale
+        x0, z0, x1, z1 = t.pack["floor"]
+        X, Z = np.meshgrid(xs, xs)
+        self.assertEqual(np.abs(rise[(X > x0) & (X < x1) & (Z > z0) & (Z < z1)]).max(), 0)      # the floor is as it was
+        self.assertTrue(35 < rise.max() < 60, rise.max())
+        self.assertGreater(rise.min(), -.5)
+        c, tops = t.world / 2, []
+        for a in np.radians(np.arange(0, 360, 5)):       # the skyline in every direction
+            r = np.arange(0, t.world, 2.0)
+            x, z = c + r * np.cos(a), c + r * np.sin(a)
+            ok = (x > 0) & (x < t.world) & (z > 0) & (z < t.world)
+            tops.append(terrain.sample(rise, t.scale, x[ok], z[ok]).max())
+        self.assertGreater(min(tops), 5)                 # closed all round
+        self.assertLess(min(tops), 16)                   # with low places to see out of
+        gz, gx = np.gradient(H[::4, ::4], t.scale * 4)
+        self.assertLess(np.degrees(np.arctan(np.hypot(gx, gz)[rise[::4, ::4] > 1])).max(), 42)
+        sun = dress.sun(dress.lighting(t))[0]            # and no hill puts the lap in the shade
+        far = np.hypot(sun[0], sun[2])
+        lane = t.path(8.0)
+        for q in np.arange(10, 400, 5.0):
+            x, z = lane[:, 0] + sun[0] / far * q, lane[:, 1] + sun[2] / far * q
+            ok = (x > 0) & (x < t.world) & (z > 0) & (z < t.world)
+            self.assertLess((terrain.sample(rise, t.scale, x[ok], z[ok]) - q * sun[1] / far).max(initial=-1), 0)
+
+    def test_hills_round_the_floor_reach_the_built_track(self):
+        d = load("sx"); d["dress"] = dict(d.get("dress") or {}, stadium=False)
+        d["ground"] = {"around": {"high": 45, "low": 8}}
+        self.assertEqual(self.problems(d), "")
+        out = os.path.join(self.dir, d["name"])
+        H = measure.Installed(out).heights()
+        self.assertGreater(H.max(), 30)
+        self.assertAlmostEqual(float(H[H.shape[0] // 2, 5:200].min()), 0, delta=.5)
+
+    def test_hills_round_the_floor_explain_what_they_need(self):
+        for ground, stadium, text in (({"around": {"high": 40}}, True, "stadium: false"),
+                                      ({"around": {"hihg": 40}}, False, "high and low"),
+                                      ({"around": {"high": 10, "low": 20}}, False, "low"),
+                                      ({"around": {"high": 400}}, False, "high")):
+            d = load("sx"); d["dress"] = dict(d.get("dress") or {}, stadium=stadium); d["ground"] = ground
+            with self.subTest(text), self.assertRaises(SpecError) as e:
+                Track(self.spec(d))
+            self.assertIn(text, str(e.exception))
+        d = load("mx"); d["ground"] = dict(d.get("ground") or {}, around={"high": 40})
+        with self.assertRaises(SpecError) as e:
+            Track(self.spec(d))
+        self.assertIn("supercross", str(e.exception))
+
+    def test_a_pack_of_your_own_without_its_stadium(self):
+        with open(os.path.join(ROOT, "packs", "miami-sx.json"), encoding="utf-8") as f:
+            pack = json.load(f)
+        d = load("sx"); d["dress"] = dict(d.get("dress") or {}, stadium=False); d["pack"] = "mine"
+
+        def props(*without):
+            with open(os.path.join(self.dir, "mine.json"), "w", encoding="utf-8") as f:
+                json.dump({k: v for k, v in pack.items() if k not in without}, f)
+            return " ".join(dress.sx_statues(Track(self.spec(d))))
+        self.assertIn(pack["statues"]["finish"]["model"], props("hung", "open"))      # nothing hangs, nothing to swap
+        with self.assertRaises(SpecError) as e:                                       # no ground to put there
+            props("field")
+        self.assertIn("field", str(e.exception))
+
     def test_own_assets_leaves_no_borrowed_references(self):
         d = load("sx"); d["own_assets"] = True
         self.assertEqual(self.problems(d), "")
@@ -283,6 +438,43 @@ class Outdoor(Base):
         for i in (0, 1, 2, 3):
             d["straights"][i]["radius"] = 20
         self.assertIn("ft apart", self.problems(d))
+
+
+class Flights(Base):
+    """What the jump check says about one jump on otherwise flat ground."""
+
+    def ride(self, feature, ground):
+        """Its note, with `ground` ft of extra height under the straight at each distance along it."""
+        d = load("mx")
+        for s in d["straights"]:
+            s.pop("features", None)
+        d["straights"][4]["features"] = [feature]
+        t = Track(self.spec(d))
+        leg = t.legs[t.raw_to_leg[5]]
+        z, x = np.mgrid[0:t.n, 0:t.n] * t.scale
+        s, note = leg.coords(x, z)[0], []
+        flights(t, ground(s) + leg.items[0].f(s - leg.items[0].at), note)
+        self.assertEqual(len(note), 1)
+        return note[0]
+
+    def speeds(self, way, note):
+        said = re.search(way + r" at ([\d, toand]+)", note)
+        return {m for a, b in re.findall(r"(\d+)(?: to (\d+))?", said[1] if said else "")
+                for m in range(int(a), int(b or a) + 1)}
+
+    def test_speeds_in_between_that_land_hard_are_named(self):
+        # flat ground after the landing, then the hill drops away: 48 mph comes down on the flat
+        note = self.ride({"shape": "table", "at": 30, "up": 24}, lambda s: -0.364 * np.clip(s - 195, 0, None))
+        clean, short, hard = (self.speeds(w, note) for w in ("lands on the landing", "short", "hard"))
+        for mph, there in ((26, short), (38, clean), (48, hard), (56, clean)):
+            self.assertIn(mph, there, note)
+        self.assertFalse(clean & hard | clean & short | short & hard, note)
+
+    def test_a_hop_up_the_face_is_not_a_short_landing(self):
+        note = self.ride({"shape": "single", "at": 40, "height": 8, "up": 20, "top": 24},
+                         lambda s: 0.4 * np.exp(-((s - 61) / 2.5) ** 2))        # a ripple near the top of the face
+        self.assertEqual(self.speeds("short", note), set(), note)
+        self.assertLessEqual(set(range(22, 30)), self.speeds("lands on the landing", note), note)
 
 
 class Flowing(Base):
@@ -526,6 +718,45 @@ class Artwork(Base):
         self.assertGreater(len(own), 5 + 10)
         self.assertTrue(any(q.startswith("[1000.000000 5.000000 700.000000]") for q in own))
         self.assertTrue(os.path.exists(os.path.join(out, "art-m.jm")))
+
+    def blocks(self, pictures, **more):
+        """The blocks of a supercross track with its own ones: where each stands, its model, picture and shape."""
+        self.track({})
+        pics = os.path.join(self.dir, "pics")
+        for f in pictures:
+            Image.new("RGB", (32, 32), "red").save(os.path.join(pics, f))
+        with open(os.path.join(pics, "b.jm"), "w") as f:
+            f.write("JM1\n0 0 0 0 0\n3 1\n" + "0 0 0 0 1 0 0 0\n" * 3 + "0\n1\n2\n")
+        with open(os.path.join(pics, "b.shp"), "w") as f:
+            f.write("1\n0 0 0 1 1 300 20\n")
+        d = load("sx")
+        d["art"] = {"folder": "pics", "skins": {"block": dict(model="b.jm", texture=pictures, **more)}}
+        p = self.spec(d)
+        _, out, _ = build(p, self.dir)
+        self.assertEqual(check(p, self.dir)[0], [])
+        with open(os.path.join(out, "statues")) as f:
+            rows = re.findall(r"\[(\S+) \S+ (\S+)\] \S+ (@\S+/art-b\.jm) (\S+) (\S+)", f.read())
+        self.assertGreater(len(rows), 300)
+        return np.array([r[:2] for r in rows], float), [r[3].split("art-")[1] for r in rows], {r[4] for r in rows}, out
+
+    def test_a_new_block_can_be_solid(self):
+        _, _, shapes, out = self.blocks(["p0.png"], shape="b.shp")
+        self.assertEqual([s.split("/")[1] for s in shapes], ["art-b.shp"])
+        self.assertTrue(os.path.exists(os.path.join(out, "art-b.shp")))
+        self.assertEqual(self.blocks(["p0.png"])[2], {"null"})
+
+    def test_mixed_skins_are_random_without_two_alike_side_by_side(self):
+        names = [f"p{k}.png" for k in range(12)]
+        at, pics, _, _ = self.blocks(names, mix=True)
+        for k, (p, name) in enumerate(zip(at, pics)):
+            near = np.hypot(*(at - p).T) < 25
+            near[k] = False
+            self.assertNotIn(name, [pics[j] for j in np.flatnonzero(near)])
+        count = [pics.count(n) for n in names]
+        self.assertLess(max(count) - min(count), 12)     # none left out, none everywhere
+        self.assertNotEqual(pics[:12], pics[12:24])      # not one order over and over
+        self.assertEqual(self.blocks(names, mix=True)[1], pics)          # the same again on the next build
+        self.assertEqual(set(self.blocks(names[:2], mix=True)[1]), {"p0.png", "p1.png"})   # too few to keep apart
 
     def test_a_picture_brings_its_bump_and_shine_maps(self):
         p = self.track({"dirt": "a.png"})

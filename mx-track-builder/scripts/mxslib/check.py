@@ -233,7 +233,7 @@ def measured(t, H, leg, where, its, note, bad):
     lo, good, worst = WHOOP_FACE[t.kind]
     for g in sets.values():
         mids = [i.at + i.length / 2 for i in g[2:-1]]
-        sp = g[1].at - g[0].at
+        sp = g[-1].at - g[-2].at                     # a supercross set starts with a wider gap
         top = np.interp(mids, s, h)
         gap = np.interp([m + sp / 2 for m in mids[:-1]], s, h)
         face = whoop_face(float(top.mean() - gap.mean()), sp)
@@ -285,10 +285,18 @@ def speeds(t, P, h):
     return np.sqrt(np.maximum(v2, 0)) / 1.4667
 
 
+def spans(speeds):
+    """[35, 36, 37, 61] in words: 35 to 37 and 61."""
+    runs = np.split(speeds, np.flatnonzero(np.diff(speeds) > 1) + 1)
+    said = [f"{r[0]} to {r[-1]}" if len(r) > 1 else f"{r[0]}" for r in runs]
+    return " and ".join([", ".join(said[:-1])] * (len(said) > 1) + said[-1:])
+
+
 def flights(t, H, note):
-    """Each double, triple, table, step-up and big single ridden from 18 to 66 mph: the speeds that reach its
-    landing and meet the ground no harder than a 9 ft drop to flat, against a rough idea of the speed a rider has
-    there. The bike leaves where the ground curves away faster than gravity can hold it down."""
+    """Each double, triple, table, step-up and big single ridden at every speed from 18 to 66 mph: which of them
+    reach its landing and meet the ground no harder than a 9 ft drop to flat, which come down short of it and which
+    land hard, against a rough idea of the speed a rider has there. The bike leaves where the ground curves away
+    faster than gravity can hold it down; a speed too slow for that is not named."""
     P = t.path(1.0)
     h = sample(H, t.scale, P[:, 0], P[:, 1])
     have = speeds(t, P, h)
@@ -308,7 +316,8 @@ def flights(t, H, note):
             continue
         q = np.arange(0, first.length, 0.25)
         f = first.f(q)
-        x, z = leg.at(first.at + q[int(np.argmax(f >= 0.9 * f.max()))])   # near the top of the face
+        rim = int(np.argmax(f >= 0.9 * f.max()))                 # near the top of the face
+        x, z = leg.at(first.at + q[rim])
         j = int(np.argmin(np.hypot(P[:, 0] - x, P[:, 1] - z)))
         idx = np.arange(j - 40, j + 260)
         g = h[idx % n]
@@ -316,38 +325,45 @@ def flights(t, H, note):
         near = lambda s: float(idx[int(np.argmin(np.hypot(*(P[idx % n] - np.array(leg.at(s))).T)))])
         top0 = last.crest()[0]                                   # short of the landing's top is short
         z0 = near(top0)
+        face = near(first.at + q[rim + int(np.argmax(np.gradient(f, 0.25)[rim:] < 0.02))])   # where its own face ends
         x1 = np.arange(j - 30, j + 20, 0.5)
         y1 = np.convolve(np.pad(H1(x1), 6, "edge"), w / w.sum(), "valid")
         sl = np.gradient(y1, 0.5)
         bend = -np.gradient(sl, 0.5) / (1 + sl * sl) ** 1.5      # how fast the ground curves away, 1/ft
-        clean = []
+        how = {"lands on the landing at": [], "short at": [], "hard at": [], "flies over 240 ft at": []}
+        clean, short, hard, far = how.values()
         for mph in range(18, 67):
             v = mph * 1.4667                         # ride up the face; leave where the ground curves away faster
             off = np.flatnonzero((v * v * bend > 32.2 / np.sqrt(1 + sl * sl)) & (x1 > j - 8))   # than gravity holds the bike down
-            if not len(off):
-                continue
-            q0, s1 = x1[off[0]], sl[off[0]]
-            vx, vy = v / math.hypot(1, s1), v * s1 / math.hypot(1, s1)
-            tt = np.arange(0.08, 4, 0.005)
-            X, Y = q0 + vx * tt, H1(q0) + vy * tt - 16.1 * tt * tt
-            down = np.flatnonzero((Y <= H1(X)) | (X > idx[-1]))
-            if not len(down) or X[down[0]] > idx[-1]:
-                continue
-            m = down[0]
-            ground = math.degrees(math.atan((H1(X[m] + .5) - H1(X[m] - .5))))
-            bike = math.degrees(math.atan2(vy - 32.2 * tt[m], vx))
-            if X[m] >= z0 - 3 and v * math.sin(math.radians(ground - bike)) < 24:   # about a 9 ft drop to flat
-                clean.append(mph)
+            while len(off):
+                q0, s1 = x1[off[0]], sl[off[0]]
+                vx, vy = v / math.hypot(1, s1), v * s1 / math.hypot(1, s1)
+                tt = np.arange(0.08, 4, 0.005)
+                X, Y = q0 + vx * tt, H1(q0) + vy * tt - 16.1 * tt * tt
+                down = np.flatnonzero((Y <= H1(X)) | (X > idx[-1]))
+                if not len(down) or X[down[0]] > idx[-1]:
+                    far.append(mph)
+                    break
+                m = down[0]
+                if X[m] < face - 3:                  # only a hop up its own face: ride on from there
+                    off = off[x1[off] > X[m]]
+                    continue
+                ground = math.degrees(math.atan((H1(X[m] + .5) - H1(X[m] - .5))))
+                bike = math.degrees(math.atan2(vy - 32.2 * tt[m], vx))
+                soft = v * math.sin(math.radians(ground - bike)) < 24           # about a 9 ft drop to flat
+                (short if X[m] < z0 - 3 else clean if soft else hard).append(mph)
+                break
         name = first.group.split("@")[0] if len(its) > 1 else first.name
         where = f"{'point' if t.curve else 'straight'} {raw[k]} ({leg.name}): {name} at {first.at:.0f} ft"
         speed = f"a rider has about {have[j]:.0f} mph there (a rough guess)"
+        ways = ", ".join(f"{way} {spans(at)}" for way, at in how.items() if at)
         if not clean:
-            note.append(f"{where} has no speed from 18 to 66 mph that lands on its landing; {speed}")
+            ways = f" ({ways} mph)" if ways else ""
+            note.append(f"{where} has no speed from 18 to 66 mph that lands on its landing{ways}; {speed}")
             continue
-        lo, hi = clean[0], clean[-1]
-        text = f"{where}: lands on the landing at {lo} to {hi} mph; {speed}"
-        if have[j] < lo - 3:
+        text = f"{where}: {ways} mph; {speed}"
+        if have[j] < clean[0] - 3:
             text += "; riders may come up short"
-        elif have[j] > hi + 6 and len(its) > 1:
+        elif have[j] > max([c for c in clean if c <= have[j]], default=clean[0]) + 6 and len(its) > 1:
             text += "; fast riders have to roll off for it"
         note.append(text)

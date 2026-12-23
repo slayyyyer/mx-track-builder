@@ -1,6 +1,6 @@
 {
   "name": "mx-track-builder",
-  "version": "2.13.0",
+  "version": "2.13.1",
   "description": "Design, build, preview, measure and tune MX Simulator supercross and outdoor tracks, using real sizes measured from installed tracks and feedback from the rider.",
   "author": {"name": "slayyyyer"},
   "license": "MIT",

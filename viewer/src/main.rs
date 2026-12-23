@@ -2,6 +2,7 @@
 mod app;
 mod gpu;
 mod track;
+mod ui;
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -62,7 +63,7 @@ fn stills(a: Args) -> Res<()> {
     for (view, path) in &a.views {
         let camera = match (view.as_str(), side(view)) {
             ("above", _) => None,
-            (_, Some(yaw)) => Some((Camera::side(&s.track, yaw), None)),
+            (_, Some(yaw)) => Some((Camera::side(&s.track, yaw, track::PICTURE), None)),
             _ => {
                 let (c, at) = Camera::spot(&s.track, view.parse().map_err(|_| format!("no view called {view}"))?)?;
                 Some((c, Some(at)))

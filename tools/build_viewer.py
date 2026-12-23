@@ -14,4 +14,5 @@ subprocess.run([cargo, "build", "--release", "--locked"], cwd=os.path.join(ROOT,
 to = os.path.join(ROOT, "mx-track-builder", "bin", "mxs-view.exe")
 os.makedirs(os.path.dirname(to), exist_ok=True)
 shutil.copyfile(os.path.join(ROOT, "viewer", "target", "release", "mxs-view.exe"), to)
+shutil.copyfile(os.path.join(ROOT, "viewer", "fonts", "OFL.txt"), os.path.join(os.path.dirname(to), "Archivo-OFL.txt"))  # for the font inside it
 print(f"{to}: {os.path.getsize(to) / 1e6:.1f} MB")

@@ -12,10 +12,12 @@ use winit::application::ApplicationHandler;
 use winit::event::{DeviceEvent, DeviceId, ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
-use winit::window::{CursorGrabMode, Window, WindowAttributes, WindowId};
+use winit::platform::windows::{Color as Shade, WindowAttributesExtWindows};
+use winit::window::{CursorGrabMode, Icon, Theme, Window, WindowAttributes, WindowId};
 
 use crate::gpu::{ahead_of, Gpu, Renderer, Scene, Target};
-use crate::track::{stamp, Camera, Res, Track};
+use crate::track::{stamp, Camera, Res, Room, Track};
+use crate::ui;
 
 const LOOK: Duration = Duration::from_millis(500); // how often to see whether the track's files changed
 const LOWEST: f64 = 3.0; // feet from the ground to your eye
@@ -69,6 +71,9 @@ struct App {
     last: Instant,
     ui_at: Option<Instant>, // when the panel next wants drawing
     note: String,
+    until: Option<Instant>, // when what it says has been read
+    hills: Vec<f32>,
+    hidden: bool,
     failed: Option<String>,
 }
 
@@ -79,7 +84,7 @@ pub fn fly(folder: PathBuf, name: String, game: PathBuf, low: bool, at: Option<f
         loading: Some(from.load()), from, shown: None, scene: None,
         camera: Camera { eye: DVec3::ZERO, yaw: 0.0, pitch: 0.0, fov: 62.0 },
         low, at: at.unwrap_or(0.0), start: at, speed: 120.0, held: HashSet::new(), turning: false, seen: drawn.clone(), drawn,
-        looked: Instant::now(), last: Instant::now(), ui_at: None, note: "Loading...".into(), failed: None,
+        looked: Instant::now(), last: Instant::now(), ui_at: None, note: "Loading the track".into(), until: None, hills: vec![], hidden: false, failed: None,
     };
     let events = EventLoop::new().map_err(|e| e.to_string())?;
     events.run_app(&mut app).map_err(|e| e.to_string())?;
@@ -88,7 +93,10 @@ pub fn fly(folder: PathBuf, name: String, game: PathBuf, low: bool, at: Option<f
 
 impl Shown {
     fn new(el: &ActiveEventLoop, title: &str) -> Res<Shown> {
-        let want = WindowAttributes::default().with_title(title).with_inner_size(winit::dpi::LogicalSize::new(1280, 760));
+        let want = WindowAttributes::default().with_title(title).with_inner_size(winit::dpi::LogicalSize::new(1280, 760))
+            .with_min_inner_size(winit::dpi::LogicalSize::new(720, 420)).with_theme(Some(Theme::Dark))
+            .with_window_icon(Icon::from_rgba(ui::icon(64), 64, 64).ok())
+            .with_title_background_color(Some(Shade::from_rgb(ui::NIGHT.r(), ui::NIGHT.g(), ui::NIGHT.b())));
         let window = Arc::new(el.create_window(want).map_err(|e| e.to_string())?);
         let instance = Instance::new(&Default::default());
         let surface = instance.create_surface(window.clone()).map_err(|e| e.to_string())?;
@@ -102,6 +110,7 @@ impl Shown {
         surface.configure(&gpu.device, &config);
         let r = Renderer::new(gpu, config.format, 4);
         let ctx = egui::Context::default();
+        ui::dress(&ctx);
         let most = r.gpu.device.limits().max_texture_dimension_2d as usize;
         let ui = egui_winit::State::new(ctx, egui::ViewportId::ROOT, &window, Some(window.scale_factor() as f32), None, Some(most));
         let paint = egui_wgpu::Renderer::new(&r.gpu.device, config.format, None, 1, false);
@@ -129,13 +138,11 @@ impl App {
 
     fn view(&mut self, side: &str) {
         let Some(s) = &self.scene else { return };
-        self.camera = match crate::side(side) {
-            Some(yaw) => Camera::side(&s.track, yaw),
-            None => {
-                let (mid, k) = (s.track.world / 2.0, (31f64).to_radians().tan() * 9.0 / 16.0);
-                Camera { eye: DVec3::new(mid, mid / k * 1.05 + s.track.height(DVec2::splat(mid)), mid), yaw: 0.0, pitch: 90.0, fov: 62.0 }
-            }
-        };
+        let Some(w) = &self.shown else { return };
+        let (wide, tall) = (w.config.width as f64, w.config.height as f64);
+        let part = |points: f32| if self.hidden { 0.0 } else { points as f64 * w.window.scale_factor() / tall };
+        let room = Room { shape: wide / tall, top: part(ui::TOP), bottom: part(ui::BOTTOM) };
+        self.camera = crate::side(side).map_or_else(|| Camera::above(&s.track, room), |yaw| Camera::side(&s.track, yaw, room));
     }
 
     /// A track that has been read goes on the graphics card. The first one also places the camera.
@@ -149,7 +156,9 @@ impl App {
         }) {
             Ok(s) => {
                 let lost = s.track.lost.len();
-                self.note = if lost > 0 { format!("{lost} pictures are missing or damaged") } else { String::new() };
+                self.note = if lost > 0 { format!("{lost} picture{} missing or damaged", if lost == 1 { " is" } else { "s are" }) } else { String::new() };
+                self.hills = s.track.lap.iter().flatten().map(|&p| s.track.height(p) as f32).collect();
+                self.at = self.at.min(self.hills.len().saturating_sub(1) as f64);
                 self.scene = Some(s);
                 if first {
                     self.view("south");
@@ -159,6 +168,7 @@ impl App {
                     println!("ready");
                 } else {
                     self.note = format!("Loaded again after a change. {}", self.note);
+                    self.until = Some(Instant::now() + Duration::from_secs(5));
                 }
             }
             Err(e) if first => self.failed = Some(e),
@@ -178,7 +188,8 @@ impl App {
         if still && self.seen != self.drawn && self.seen.iter().any(|f| f.0 == "terrain.png") {
             self.drawn = self.seen.clone();
             self.loading = Some(self.from.load());
-            self.note = "Changed: loading it again...".into();
+            self.until = None;
+            self.note = "Changed, loading it again".into();
             self.redraw();
         }
     }
@@ -206,10 +217,28 @@ impl App {
         self.camera.eye += go.normalize_or_zero() * self.speed * fast * dt;
         let Some(s) = &self.scene else { return };
         let (w, e) = (s.track.world, &mut self.camera.eye);
-        *e = e.clamp(DVec3::new(-w, -1e4, -w), DVec3::new(2.0 * w, 4.0 * w, 2.0 * w));
+        *e = e.clamp(DVec3::new(-5.0 * w, -1e4, -5.0 * w), DVec3::new(6.0 * w, 6.0 * w, 6.0 * w));
         if e.x >= 0.0 && e.z >= 0.0 && e.x <= w && e.z <= w {
             e.y = e.y.max(s.track.height(DVec2::new(e.x, e.z)) + LOWEST);
         }
+        // low over the lap, the flag keeps up: a view of a place on it is from 70 ft behind
+        let Some(lap) = s.track.lap.as_ref().filter(|_| go != DVec3::ZERO) else { return };
+        let to = DVec2::new(e.x, e.z) + DVec2::new(ahead.x, ahead.z).normalize_or_zero() * 70.0;
+        let near = lap.iter().map(|p| p.distance_squared(to)).enumerate().min_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+        if near.1 < 60.0 * 60.0 && e.y - (self.hills[near.0] as f64) < 100.0 {
+            self.at = near.0 as f64;
+        }
+    }
+
+    /// Where the flag's place on the lap is in the window, when it is seen from afar.
+    fn dot(&self, w: u32, h: u32) -> Option<(f32, f32)> {
+        let t = &self.scene.as_ref()?.track;
+        let p = *t.lap.as_ref()?.get(self.at as usize)?;
+        let v = DVec3::new(p.x, t.height(p), p.y) - self.camera.eye;
+        let (ahead, right, up) = self.camera.axes();
+        let (deep, k) = (v.dot(ahead), (self.camera.fov.to_radians() / 2.0).tan());
+        let (x, y) = (v.dot(right) / deep / k, v.dot(up) / deep / k * w as f64 / h as f64);
+        (deep > 0.0 && v.length() > 250.0 && x.abs() < 1.0 && y.abs() < 1.0).then_some(((x / 2.0 + 0.5) as f32, (0.5 - y / 2.0) as f32))
     }
 
     fn turn(&mut self, on: bool) {
@@ -245,8 +274,16 @@ impl App {
         let view = frame.texture.create_view(&Default::default());
         let input = w.ui.take_egui_input(&w.window);
         let ctx = w.ui.egui_ctx().clone();
-        let mut ask = Ask::default();
-        let out = ctx.run(input, |ctx| self.panel(ctx, &mut ask));
+        if self.until.is_some_and(|t| t <= Instant::now()) {
+            (self.until, self.note) = (None, String::new());
+        }
+        let mut ask = ui::Ask::default();
+        let shown = ui::Shown {
+            name: &self.from.name, ready: self.scene.is_some(), hills: &self.hills, at: self.at, dot: self.dot(w.config.width, w.config.height),
+            low: self.low, speed: self.speed, note: &self.note,
+        };
+        let hidden = self.hidden && self.scene.is_some();
+        let out = ctx.run(input, |ctx| if !hidden { ask = ui::show(ctx, &shown) });
         w.ui.handle_platform_output(&w.window, out.platform_output);
         let (wide, tall) = (w.config.width, w.config.height);
         let mut e = w.r.gpu.device.create_command_encoder(&Default::default());
@@ -276,9 +313,9 @@ impl App {
             w.paint.free_texture(id);
         }
         let wait = out.viewport_output.get(&egui::ViewportId::ROOT).map_or(Duration::MAX, |v| v.repaint_delay);
-        self.ui_at = Instant::now().checked_add(wait);
+        self.ui_at = [Instant::now().checked_add(wait), self.until].into_iter().flatten().min();
         self.shown = Some(w);
-        let asked = ask != Ask::default();
+        let asked = ask != ui::Ask::default();
         if let Some(feet) = ask.feet {
             self.spot(feet);
         }
@@ -292,46 +329,6 @@ impl App {
             self.redraw();
         }
     }
-
-    fn panel(&mut self, ctx: &egui::Context, ask: &mut Ask) {
-        let title = self.from.name.clone();
-        egui::Window::new(title).id("panel".into()).anchor(egui::Align2::LEFT_TOP, [10.0, 10.0]).resizable(false).show(ctx, |ui| {
-            if let Some(s) = &self.scene {
-                if let Some(lap) = &s.track.lap {
-                    let (mut feet, end) = (self.at, (lap.len() - 1) as f64);
-                    ui.label("Along the lap, in feet");
-                    ui.spacing_mut().slider_width = 220.0;
-                    if ui.add(egui::Slider::new(&mut feet, 0.0..=end).fixed_decimals(0)).changed() {
-                        ask.feet = Some(feet);
-                    }
-                }
-                ui.horizontal(|ui| {
-                    for (name, v) in [("Above", "above"), ("South", "south"), ("West", "west"), ("North", "north"), ("East", "east")] {
-                        if ui.button(name).clicked() {
-                            ask.view = Some(v);
-                        }
-                    }
-                });
-                let mut low = self.low;
-                if ui.checkbox(&mut low, "Low sun, to bring out the jumps (L)").changed() {
-                    ask.low = Some(low);
-                }
-                ui.add(egui::Slider::new(&mut self.speed, 10.0..=1000.0).logarithmic(true).fixed_decimals(0).text("ft/s"));
-                ui.separator();
-                ui.small("Hold a mouse button and move to look around\nW A S D to fly, Q down, E up, Shift faster\nMouse wheel changes speed");
-            }
-            if !self.note.is_empty() {
-                ui.label(&self.note);
-            }
-        });
-    }
-}
-
-#[derive(Default, PartialEq)]
-struct Ask {
-    feet: Option<f64>,
-    view: Option<&'static str>,
-    low: Option<bool>,
 }
 
 impl ApplicationHandler for App {
@@ -357,7 +354,6 @@ impl ApplicationHandler for App {
         if got.repaint && event != WindowEvent::RedrawRequested {      // or it would never rest
             w.window.request_redraw();
         }
-        let typing = w.ui.egui_ctx().wants_keyboard_input();
         match event {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(s) => {
@@ -373,13 +369,16 @@ impl ApplicationHandler for App {
                 let PhysicalKey::Code(k) = event.physical_key else { return };
                 if event.state == ElementState::Released {
                     self.held.remove(&k);
-                } else if !typing {
+                } else {
                     if !self.moving() {
                         self.last = Instant::now();
                     }
                     self.held.insert(k);
                     if k == KeyCode::KeyL && !event.repeat {
                         self.sun(!self.low);
+                    }
+                    if k == KeyCode::KeyH && !event.repeat {
+                        self.hidden = !self.hidden;
                     }
                     self.redraw();
                 }

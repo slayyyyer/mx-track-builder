@@ -484,7 +484,37 @@ pub struct Camera {
     pub fov: f64, // across
 }
 
+/// A picture `shape` times as wide as it is tall, and how much of its height is covered at the top and the bottom.
+#[derive(Clone, Copy)]
+pub struct Room {
+    pub shape: f64,
+    pub top: f64,
+    pub bottom: f64,
+}
+
+pub const PICTURE: Room = Room { shape: 16.0 / 9.0, top: 0.0, bottom: 0.0 };
+
+impl Room {
+    fn tall(&self) -> f64 {
+        (1.0 - self.top - self.bottom).max(0.2)
+    }
+
+    /// How far the middle of what is left lies above the picture's own, in halves of its width.
+    fn middle(&self) -> f64 {
+        (self.bottom - self.top) / self.shape
+    }
+}
+
 impl Camera {
+    /// Straight above the middle of the map, all of it in what room there is.
+    pub fn above(t: &Track, room: Room) -> Camera {
+        let (mid, fov) = (t.world / 2.0, 62f64);
+        let k = (fov / 2.0).to_radians().tan();
+        let up = (mid * room.shape / room.tall()).max(mid) / k * 1.04;
+        let eye = DVec3::new(mid, up + t.height(DVec2::splat(mid)), mid + room.middle() * k * up);
+        Camera { eye, yaw: 0.0, pitch: 90.0, fov }
+    }
+
     pub fn axes(&self) -> (DVec3, DVec3, DVec3) {
         let (y, p) = (self.yaw.to_radians(), self.pitch.to_radians());
         let ahead = DVec3::new(y.sin() * p.cos(), -p.sin(), -y.cos() * p.cos());
@@ -492,8 +522,8 @@ impl Camera {
         (ahead, right, right.cross(ahead))
     }
 
-    /// Out over one side of the map, with the whole lap and the start in its picture.
-    pub fn side(t: &Track, yaw: f64) -> Camera {
+    /// Out over one side of the map, with the whole lap and the start in what room its picture has.
+    pub fn side(t: &Track, yaw: f64, room: Room) -> Camera {
         let mut c = Camera { eye: DVec3::ZERO, yaw, pitch: 38.0, fov: 38.0 };
         let (ahead, right, up) = c.axes();
         let k = (c.fov.to_radians() / 2.0).tan();
@@ -508,8 +538,8 @@ impl Camera {
                 let s = DVec2::new(v.dot(right), v.dot(up)) / v.dot(ahead) / k;
                 (a, b) = (a.min(s), b.max(s));
             }
-            mid += (right * (a.x + b.x) + up * (a.y + b.y)) / 2.0 * back * k;
-            back *= ((b.x - a.x) / 2.0 / 0.93).max((b.y - a.y) / 2.0 * 16.0 / 9.0 / 0.88);
+            mid += (right * (a.x + b.x) + up * (a.y + b.y - 2.0 * room.middle())) / 2.0 * back * k;
+            back *= ((b.x - a.x) / 2.0 / 0.93).max((b.y - a.y) / 2.0 * room.shape / room.tall() / 0.88);
         }
         c.eye = mid - ahead * back;
         c

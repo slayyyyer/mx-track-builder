@@ -1,0 +1,9 @@
+sun_vector [ 0.484 1.414 1.329 ]
+sun_color [ 0.784 0.784 0.784 ]
+ambient [ 0.498 0.498 0.498 ]
+fog [ 0.749 0.800 0.871 ] 0.000030
+sky_n @cj_dustbowl/hms-sky-n.png
+sky_e @cj_dustbowl/hms-sky-e.png
+sky_s @cj_dustbowl/hms-sky-s.png
+sky_w @cj_dustbowl/hms-sky-w.png
+sky_u @cj_dustbowl/hms-sky-u.png

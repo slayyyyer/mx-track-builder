@@ -1,6 +1,8 @@
 # Asset packs
 
-A pack profile maps roles ("block", "tree", "finish") to files in an installed track. The track refers to those files where they are, so the source must stay installed, unless the track file sets `own_assets: true`: then every borrowed file is copied into the track's folder, with the files the game finds beside it by name (a model's `_lod` distance versions, a picture's `_norm`, `_spec`, `_tnorm` and `_tspec` maps, and `.info` settings). A source can be a folder or a `NAME.saf` archive; an archive is unpacked once into the temp folder and read from there.
+A pack profile maps roles ("block", "tree", "finish") to files of a source track. For the three profiles below those files come with the plugin, in `assets/` ([whose they are](../assets/CREDITS.md)), and a build copies the ones it uses into the new track. Anything missing there is read from the installed track.
+
+A profile of your own reads an installed track, and the new track refers to its files where they are, so that track must stay installed, unless the track file sets `own_assets: true`. Copied files bring the files the game finds beside it by name (a model's `_lod` distance versions, a picture's `_norm`, `_spec`, `_tnorm` and `_tspec` maps, and `.info` settings). An installed source can be a folder or a `NAME.saf` archive; an archive is unpacked once into the temp folder and read from there.
 
 | Profile | Type | Source |
 |---|---|---|

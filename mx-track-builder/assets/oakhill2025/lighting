@@ -1,0 +1,21 @@
+sun_vector [ 0.6917	0.3650	-0.5016 ]
+sun_color [1.00 1.00 0.9]
+ambient [0.34 0.345 0.365]
+fog [ .75 .80 .87 ] .00020
+near_plane 0.25
+far_plane 10000
+sky_n @oakhill2025/sky/sky-n.png
+sky_e @oakhill2025/sky/sky-e.png
+sky_s @oakhill2025/sky/sky-s.png
+sky_w @oakhill2025/sky/sky-w.png
+sky_u @oakhill2025/sky/sky-u.png
+sky_env @oakhill2025/sky/skybox-6.png
+flare_element [ 0.0 1.0 ] [ 0.2 0.2 0.2 ] 0.20 @glare.png
+flare_element [ 0.0 -0.0 ] [ 0.0 0.0 0.1 ] 0.08 @glare.png
+flare_element [ 0.0 -0.25 ] [ 0.0 0.1 0.0 ] 0.05 @glare.png
+flare_element [ 0.0 -0.5 ] [ 0.1 0.0 0.0 ] 0.20 @glare.png
+flare_element [ 0.0 -0.9 ] [ 0.0 0.0 0.0625 ] 0.4 @ring.png
+flare_element [ 0.0 -0.95 ] [ 0.0 0.0625 0.0 ] 0.5 @ring.png
+flare_element [ 0.0 -1.0 ] [ 0.0625 0.0 0.0 ] 0.6 @ring.png
+flare_vector [ 0.8128	0.4891	0.3164 ]
+dynamic_lighting 1

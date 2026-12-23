@@ -68,4 +68,4 @@ Then run `verify`.
 
 ## Borrowed scenery
 
-Tracks use models and textures from a track already installed, described by a file in `packs/`. The player needs that track too. Tell the user whose work it is, and that they need permission before releasing. To use a different source, read `references/packs.md`.
+The scenery the three packs use comes with the plugin, in `assets/`, and each build copies what it uses into the track, so neither the user nor other riders need the source track. It is still other people's work: tell the user whose (`assets/CREDITS.md`), and that they need permission before releasing. To use the scenery of another installed track, read `references/packs.md`.

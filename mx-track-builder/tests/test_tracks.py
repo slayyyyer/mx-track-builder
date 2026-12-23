@@ -1,11 +1,13 @@
 """Run: python -m unittest discover -s tests   (from the plugin folder)
 
-Builds both examples and checks that broken track files are caught. Needs the two source
-tracks installed; those tests are skipped without them.
+Builds the examples and checks that broken track files are caught. Every test sees an empty game
+folder, so none of them reads or needs the tracks you have installed.
 """
 import hashlib
 import json
 import os
+import re
+import shutil
 import sys
 import tempfile
 import time
@@ -18,17 +20,14 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
-from mxslib import game, measure  # noqa: E402
+from mxslib import game, measure, saf  # noqa: E402
 from mxslib.build import MARK, build  # noqa: E402
 from mxslib.check import check, close_pass  # noqa: E402
-from mxslib.layout import SpecError, Track, game_dir  # noqa: E402
+from mxslib.layout import SpecError, Track  # noqa: E402
 from mxslib.shapes import PRESETS, Item, expand  # noqa: E402
 
 EX = {k: os.path.join(ROOT, "examples", f) for k, f in (("sx", "baker-sx.yaml"), ("mx", "outdoor.yaml"),
                                                        ("angled", "angled-sx.yaml"), ("flow", "flowing.yaml"))}
-HAVE = {"sx": os.path.isdir(os.path.join(game_dir(), "26BHFSXRd1Miami")),
-        "mx": os.path.isdir(os.path.join(game_dir(), "oakhill2025"))}
-HAVE["flow"] = HAVE["mx"] and any(os.path.exists(os.path.join(game_dir(), "cj_dustbowl" + e)) for e in ("", ".saf"))
 # terrain of the BakerSX the rider tuned
 BAKER_TERRAIN = "6e2e8dfbced09e48cb3128542d070996737b5898f7d4d648e7daab6deb560cca"
 
@@ -43,6 +42,11 @@ class Base(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.dir = self.tmp.name
+        self.game = os.path.join(self.dir, "game")
+        os.makedirs(self.game)
+        p = mock.patch.dict(os.environ, MXS_DIR=self.game)
+        p.start()
+        self.addCleanup(p.stop)
 
     def spec(self, d):
         p = os.path.join(self.dir, "t.yaml")
@@ -54,6 +58,14 @@ class Base(unittest.TestCase):
         p = self.spec(d)
         build(p, self.dir)
         return " | ".join(check(p, self.dir)[0])
+
+    def others(self, name):
+        """The tracks a built track points at, besides itself."""
+        found = set()
+        for f in ("statues", "decals", "billboards", "timing_gates", "tileinfo", "lighting"):
+            with open(os.path.join(self.dir, name, f), encoding="latin-1") as h:
+                found |= {m.lower() for m in re.findall(r"@([^/\s\"]+)/", h.read())}
+        return found - {name.lower()}
 
 
 class Layout(Base):
@@ -126,7 +138,6 @@ class Shapes(unittest.TestCase):
         self.assertEqual([round(b.at - a.end, 6) for a, b in zip(its, its[1:])], [2, 2])
 
 
-@unittest.skipUnless(HAVE["sx"], "26BHFSXRd1Miami is not installed")
 class Corners(unittest.TestCase):
     """How a `line` lap rounds its points, and how hairpins and corners are counted."""
     def lap(self, P, R):
@@ -166,11 +177,13 @@ class Supercross(Base):
     def test_example_builds_clean_and_unchanged(self):
         _, out, _ = build(EX["sx"], self.dir)
         self.assertEqual(check(EX["sx"], self.dir)[0], [])
+        self.assertEqual(self.others(os.path.basename(out)), set())
         px = np.array(Image.open(os.path.join(out, "terrain.png"))).astype("<u2")
         self.assertEqual(hashlib.sha256(px.tobytes()).hexdigest(), BAKER_TERRAIN)
 
     def test_angled_lanes_build_clean(self):
         self.assertEqual(self.problems(load("angled")), "")
+        self.assertEqual(self.others(load("angled")["name"]), set())
 
     def test_steep_whoops_are_caught(self):
         d = load("sx"); d["lanes"][4]["features"] = [{"whoops": 12, "at": 18, "height": 3.6, "spacing": 19}]
@@ -247,19 +260,19 @@ class Supercross(Base):
         self.assertIn("narrower than its 22 gates", self.problems(d))
 
 
-@unittest.skipUnless(HAVE["mx"], "oakhill2025 is not installed")
 class Outdoor(Base):
     def test_example_builds_clean(self):
         build(EX["mx"], self.dir)
         bad, notes = check(EX["mx"], self.dir)
         self.assertEqual(bad, [])
+        self.assertEqual(self.others(load("mx")["name"]), set())
         rides = [n for n in notes if "lands on the landing at" in n]
         self.assertGreaterEqual(len(rides), 8, notes)  # each double, triple, table and step-up is ridden
 
     def test_finish_banner_stands_across_the_track(self):
         t, out, _ = build(EX["mx"], self.dir)
         with open(os.path.join(out, "statues")) as f:
-            rot = next(float(l.split("] ")[1].split()[0]) for l in f if "finishbanner" in l)
+            rot = next(float(l.split("] ")[1].split()[0]) for l in f if "finishbanner" in l.lower())
         leg = t.legs[t.finish_leg]                   # the model is wide along its own z axis
         self.assertAlmostEqual(np.sin(rot) * leg.ux + np.cos(rot) * leg.uz, 0, 4)
 
@@ -272,7 +285,6 @@ class Outdoor(Base):
         self.assertIn("ft apart", self.problems(d))
 
 
-@unittest.skipUnless(HAVE["flow"], "cj_dustbowl and oakhill2025 are not both installed")
 class Flowing(Base):
     def test_example_has_hairpins_and_bends(self):
         c = Track(EX["flow"]).curve
@@ -358,18 +370,14 @@ class Flowing(Base):
             self.assertLess(np.abs(l - side).max(), 0.5, side)
 
     def test_example_builds_clean_on_its_own_assets(self):
-        d = load("flow"); d["own_assets"] = True
+        d = load("flow")
         p = self.spec(d)
         build(p, self.dir)
         bad, notes = check(p, self.dir)
         self.assertEqual(bad, [])
         self.assertTrue(any("lands on the landing at" in n for n in notes), notes)
         out = os.path.join(self.dir, d["name"])
-        for f in ("statues", "decals", "billboards", "timing_gates", "tileinfo"):
-            with open(os.path.join(out, f), encoding="latin-1") as h:
-                text = h.read().lower()
-            for src in ("@cj_dustbowl/", "@oakhill2025/"):
-                self.assertNotIn(src, text, f)
+        self.assertEqual(self.others(d["name"]), set())
         own = [f for f in os.listdir(out) if f.startswith("own-")]
         self.assertTrue(any("_lod" in f for f in own))           # models bring their distance versions
         self.assertTrue(any(f.endswith("_tnorm.png") or f.endswith("_norm.png") for f in own))
@@ -389,7 +397,6 @@ class Flowing(Base):
         self.assertAlmostEqual(near[1], 58, delta=1)
 
 
-@unittest.skipUnless(HAVE["mx"], "oakhill2025 is not installed")
 class Rework(Base):
     """A new lap on the ground and among the scenery of an older track."""
     LINE = [dict(xz=[300, 300], radius=60), dict(xz=[900, 300], radius=60), dict(xz=[900, 900], radius=60, berm=0),
@@ -474,7 +481,6 @@ class Rework(Base):
             self.assertIn(text, str(e.exception))
 
 
-@unittest.skipUnless(HAVE["mx"], "oakhill2025 is not installed")
 class Artwork(Base):
     def track(self, art, size=(64, 64)):
         os.makedirs(os.path.join(self.dir, "pics"), exist_ok=True)
@@ -488,9 +494,9 @@ class Artwork(Base):
         t, out, _ = build(p, self.dir)
         self.assertEqual(check(p, self.dir)[0], [])
         with open(os.path.join(out, "statues")) as f:
-            props = f.read()
+            props = f.read().lower()                 # copies keep their maker's capitals, which the game ignores
         self.assertNotIn("banner-thor", props)
-        self.assertIn(f"finishbanner.jm @{t.name}/art-a.png", props)
+        self.assertIn(f"finishbanner.jm @{t.name}/art-a.png".lower(), props)
         with open(os.path.join(out, "decals")) as f:
             x, z, a = map(float, f.read().splitlines()[-1].replace("[", "").replace("]", "").split()[:3])
         leg = t.legs[0]
@@ -556,13 +562,6 @@ class Preview(Base):
     """`preview` on a small made-up track: 128 ft square, with a round lap 40 ft from its middle."""
     EVEN = "sun_vector [ 0 1 0 ]\nsun_color [ 0 0 0 ]\nambient [ 1 1 1 ]\n"      # shows every colour as it is in its picture
     RED, GREEN, BLUE, WHITE, DIRT = (220, 0, 0), (0, 200, 0), (0, 0, 230), (255, 255, 255), (100, 80, 60)
-
-    def setUp(self):
-        super().setUp()
-        self.game = os.path.join(self.dir, "game")
-        p = mock.patch.dict(os.environ, MXS_DIR=self.game)
-        p.start()
-        self.addCleanup(p.stop)
 
     def track(self, decals=(), heights=None, lighting=EVEN, root=None, name="T", tiles="texture @T/dirt.png\n", lap=range(8), deep=40, high=50):
         f = os.path.join(root or self.game, name)
@@ -811,6 +810,81 @@ class Preview(Base):
         self.assertEqual([n for n in os.listdir(self.dir) if n.startswith("T_preview")], [])
 
 
+class Scenery(Base):
+    """The scenery comes with the plugin, so a track is built and ridden without its makers' tracks installed
+    (the tests that build the examples check that nothing else is pointed at)."""
+    PACKS = ("miami-sx", "oakhill-mx", "cj-dustbowl")
+    PATHS = ("statues", "gate", "decals", "banner_textures", "paddock_textures")
+
+    def pack(self, change):
+        """The supercross example on a pack of the rider's own, kept beside the track file."""
+        with open(os.path.join(ROOT, "packs", "miami-sx.json")) as f:
+            pack = json.load(f)
+        change(pack)
+        with open(os.path.join(self.dir, "mine.json"), "w") as f:
+            json.dump(pack, f)
+        return dict(load("sx"), pack="mine")
+
+    def test_a_track_can_still_point_at_the_installed_one(self):
+        d = dict(load("sx"), own_assets=False)
+        self.assertIn("missing file", self.problems(d))          # it is not installed here
+        self.assertEqual(self.others(d["name"]), {"26bhfsxrd1miami"})
+        self.assertFalse([f for f in os.listdir(os.path.join(self.dir, d["name"])) if f.startswith("own-")])
+
+    def test_only_a_file_the_plugin_lacks_comes_from_the_installed_track(self):
+        there = os.path.join(self.game, "26BHFSXRd1Miami", "statue")
+        os.makedirs(there)
+        for f in ("extra.png", "startpadblack.png"):          # the second comes with the plugin, which looks different
+            Image.new("RGB", (4, 4), (9, 8, 7)).save(os.path.join(there, f))
+        d = self.pack(lambda p: p["statues"]["finish"].update(texture="statue/extra.png"))
+        self.assertEqual(self.problems(d), "")
+        self.assertEqual(self.others(d["name"]), set())
+        with Image.open(os.path.join(self.dir, d["name"], "own-statue-extra.png")) as im:
+            self.assertEqual(im.getpixel((0, 0)), (9, 8, 7))
+        with Image.open(os.path.join(self.dir, d["name"], "own-statue-startpadblack.png")) as im:
+            self.assertGreater(im.size[0], 4)
+
+    def test_installed_tracks_are_left_unopened_when_the_plugin_has_the_file(self):
+        with mock.patch.object(saf, "source_dir", side_effect=AssertionError("looked for the installed track")):
+            p = saf.borrowed("cj_dustbowl", "tileinfo")
+        self.assertEqual(p, os.path.join(ROOT, "assets", "cj_dustbowl", "tileinfo"))
+
+    def test_a_file_that_is_nowhere_is_reported(self):
+        d = self.pack(lambda p: p["statues"]["finish"].update(texture="statue/nowhere.png"))
+        self.assertEqual(self.problems(d), "missing file: 26BHFSXRd1Miami/statue/nowhere.png")
+
+    def test_a_pack_of_your_own_points_at_its_installed_track(self):
+        shutil.copytree(os.path.join(ROOT, "assets", "26BHFSXRd1Miami"), os.path.join(self.game, "another"))
+        d = self.pack(lambda p: p.update(track="another"))
+        self.problems(d)
+        self.assertIn("another", self.others(d["name"]))
+
+    def test_everything_a_pack_names_is_here_and_its_maker_is_credited(self):
+        with open(os.path.join(ROOT, "assets", "CREDITS.md"), encoding="utf-8") as f:
+            credits = f.read()
+        self.assertIn("not covered by the plugin's MIT licence", credits)
+
+        def names(v):
+            if isinstance(v, dict) and "parts" in v:
+                yield from (m + s for m in v["models"] for s, _ in v["parts"])
+                yield from (p for _, p in v["parts"])
+            elif isinstance(v, (dict, list)):
+                for x in v.values() if isinstance(v, dict) else v:
+                    yield from names(x)
+            elif isinstance(v, str):
+                yield v
+        for name in self.PACKS:
+            with open(os.path.join(ROOT, "packs", name + ".json")) as f:
+                pack = json.load(f)
+            wanted = {"tileinfo", *pack["copy_files"], *names([pack[k] for k in self.PATHS if k in pack])}
+            if "block_texture" in pack:
+                wanted |= {pack["block_texture"].format(c) for c in pack["block_colours"] + [pack["start_colour"]]}
+            for w in wanted:
+                track, path = w[1:].split("/", 1) if w.startswith("@") else (pack["track"], w)
+                self.assertTrue(os.path.isfile(os.path.join(ROOT, "assets", track, path)), f"{name}: {w}")
+                self.assertIn(track, credits)
+
+
 class Packaging(unittest.TestCase):
     def test_companions_travel_together(self):
         from mxslib.build import family
@@ -877,8 +951,7 @@ class FakeGame:
 class Safety(Base):
     def load_with(self, script, stale=False):
         """game.loadtest against a FakeGame; `stale` leaves the log of an earlier run that did load."""
-        root, exe = os.path.join(self.dir, "game"), os.path.join(self.dir, "mx.exe")
-        os.makedirs(root)
+        root, exe = self.game, os.path.join(self.dir, "mx.exe")
         open(exe, "w").close()
         log = os.path.join(root, "lastlog.txt")
         g = FakeGame(log, script, time.time())
@@ -921,7 +994,7 @@ class Safety(Base):
 
     def test_never_replaces_someone_elses_track(self):
         built = self.fake("T", True)
-        root = os.path.join(self.dir, "game")
+        root = self.game
         os.makedirs(os.path.join(root, "T"))
         with mock.patch.dict(os.environ, MXS_DIR=root):
             with self.assertRaises(SpecError):
@@ -945,9 +1018,8 @@ class Safety(Base):
     def test_build_refuses_a_folder_it_did_not_make(self):
         d = load("sx"); d["name"] = "Mine"
         self.fake("Mine", False)
-        if HAVE["sx"]:
-            with self.assertRaises(SpecError):
-                build(self.spec(d), self.dir)
+        with self.assertRaises(SpecError):
+            build(self.spec(d), self.dir)
 
     def test_leaves_an_open_game_alone(self):
         with mock.patch.object(game, "running", return_value=True), mock.patch.object(game.subprocess, "Popen") as start:
@@ -958,7 +1030,7 @@ class Safety(Base):
     def test_an_archive_is_read_when_its_folder_only_holds_recorded_laps(self):
         # the game keeps NAME/lastlap.mxdemo for a track that is only installed as NAME.saf
         from mxslib.saf import source_dir
-        root = os.path.join(self.dir, "game")
+        root = self.game
         folder = os.path.join(root, "T")
         os.makedirs(folder)
         with open(os.path.join(root, "T.saf"), "wb") as f:

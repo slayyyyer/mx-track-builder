@@ -10,7 +10,8 @@ from scipy.ndimage import maximum_filter1d
 from PIL import Image, ImageDraw
 
 from . import dress, terrain
-from .layout import SpecError, Track
+from .layout import SpecError, Track, game_dir
+from .saf import bundled, scenery
 from .shapes import profile
 
 MARK = "mxs-tracks.json"                          # marks a track as ours; keep the name, installed tracks carry it
@@ -192,33 +193,41 @@ def family(p):
 
 
 def own_assets(t, out):
-    """Copy every file the track borrows from other tracks into its own folder, flat, as own-<path> (from the
-    pack's source) or own-<track>-<path> (from any other), together with its companions, and point the
-    references there, so the track no longer needs the other tracks installed."""
-    from .saf import source_dir
-    main, idx, used = t.pack["track"].lower(), {}, {}
+    """Copy what the track borrows from other tracks into its own folder, flat, as own-<path> (from the pack's
+    source) or own-<track>-<path> (from any other), together with its companions, and point the references there.
+    That is whatever comes with the plugin, which riders do not have; with `own_assets: true` it is everything, so
+    the track needs no other track installed."""
+    main, idx, used, done = t.pack["track"].lower(), {}, {}, {}
 
-    def index(src):
-        if src not in idx:
-            folder, files, fam = t.src if src == main else source_dir(src), {}, {}
+    def index(folder):
+        if folder not in idx:
+            files, fam = {}, {}
             for root, _, fs in os.walk(folder):
                 for f in fs:
                     p = os.path.relpath(os.path.join(root, f), folder).replace(os.sep, "/")
                     files[p.lower()] = p
                     fam.setdefault(family(p), []).append(p)
-            idx[src] = folder, files, fam
-        return idx[src]
+            idx[folder] = files, fam
+        return idx[folder]
 
     def mine(m):
+        if m[0] not in done:
+            done[m[0]] = place(m)
+        return done[m[0]]
+
+    def place(m):
         src = m[1].lower()
-        if src == t.name.lower():
+        if src == t.name.lower() or not (t.own_assets or bundled(src)):
             return m[0]
-        folder, files, fam = index(src)
-        p = files.get(m[2].lower())                  # the game ignores capitals; the copies keep the source's
-        if p is None:
-            if src == main:
+        for folder in scenery(src):
+            files, fam = index(folder)
+            p = files.get(m[2].lower())              # the game ignores capitals; the copies keep the source's
+            if p:
+                break
+        else:
+            if src == main and t.own_assets:
                 raise SpecError(f"{m[1]} has no {m[2]}")
-            return m[0]                              # not there to copy: leave it as it was
+            return m[0]                              # not there to copy: left as it was, for `check` to report
         name = lambda q: "own-" + ("" if src == main else src + "-") + q.replace("/", "-")
         for q in [p] + (fam.get(family(p), []) if family(p) else []):
             used[name(q)] = os.path.join(folder, q)
@@ -245,9 +254,8 @@ def own_assets(t, out):
 
 def build(spec, outdir):
     t = Track(spec)
-    if not os.path.isdir(t.src):
-        raise SpecError(f"this track borrows scenery from {t.pack['track']}, "
-                        f"which is not installed in {os.path.dirname(t.src)}")
+    if not any(scenery(t.pack["track"])):
+        raise SpecError(f"this track borrows scenery from {t.pack['track']}, which is not installed in {game_dir()}")
     out = os.path.join(outdir, t.name)
     if os.path.isdir(out) and os.listdir(out) and not os.path.exists(os.path.join(out, MARK)):
         raise SpecError(f"{out} already exists and was not made by this tool; pick another name or folder")
@@ -295,11 +303,10 @@ def build(spec, outdir):
         tiles = re.sub(a, b, tiles)
     write("tileinfo", tiles)
     for f in t.pack["copy_files"]:
-        with open(os.path.join(t.src, f), "rb") as a, open(os.path.join(out, f), "wb") as b:
-            b.write(a.read())
+        shutil.copyfile(t.borrowed(f), os.path.join(out, f))
     if t.art.lighting:
         write("lighting", t.art.lighting)
-    if t.own_assets:
+    if t.own_assets is not False:
         own_assets(t, out)
     pic = os.path.join(outdir, t.name + "_layout.png")
     layout_picture(t, H, pic)

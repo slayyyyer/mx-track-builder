@@ -1,0 +1,1374 @@
+name Base
+friction 1.06 0
+friction 1.3 1.5
+friction 1.2 15
+friction 1.3 30
+roll_resist 43.0 63.0 20.0
+roll_resist 58.0 78.0 30.0
+roll_resist 61.0 81.0 40.0
+roll_resist 85.0 85.0 50.0
+erode_depth 2.5
+erode_lower 50.0
+erode_upper 150.0
+erode_displacement 2.5
+erode_radius 5.0
+erode_inner_depth 1.25
+erode_inner_radius 2.0
+erode_min_slope -0.75
+erode_max_slope 0.75
+erode_off_speed 10.0
+erode_on_speed 50.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.0
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.8
+erode_limit 0.00 1.0 2.25
+erode_limit 0.75 0.7 1.7
+erode_limit 1.5 0.3 0.75
+erode_limit 2.5 0.3 0.3
+erode_lateral_scale 0.025
+texture @26BHFSXRd1Miami/Colors/base.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Flat Corner Sx
+friction 1.06 0
+friction 1.3 1.5
+friction 1.2 15
+friction 1.3 30
+roll_resist 43.0 63.0 20.0
+roll_resist 58.0 78.0 30.0
+roll_resist 61.0 81.0 40.0
+roll_resist 85.0 85.0 50.0
+erode_depth 4.8
+erode_lower 50.0
+erode_upper 145.0
+erode_displacement 1.10
+erode_radius 4.30
+erode_inner_depth 3.60
+erode_inner_radius 1.85
+erode_min_slope -0.65
+erode_max_slope 0.65
+erode_off_speed 8.0
+erode_on_speed 20.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.15
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.8
+erode_limit 0.00 2.60 5.00
+erode_limit 0.50 1.90 3.80
+erode_limit 1.00 1.20 2.60
+erode_limit 1.75 0.60 1.50
+erode_limit 2.50 0.20 0.70
+erode_lateral_scale 0.80
+texture @26BHFSXRd1Miami/Colors/berm.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+
+name Berm Exit Sx
+friction 1.06 0
+friction 1.3 1.5
+friction 1.2 15
+friction 1.3 30
+roll_resist 43.0 63.0 20.0
+roll_resist 58.0 78.0 30.0
+roll_resist 61.0 81.0 40.0
+roll_resist 85.0 85.0 50.0
+erode_depth 5.5
+erode_lower 50.0
+erode_upper 120.0
+erode_displacement 0.35
+erode_radius 2.25
+erode_inner_depth 7.55
+erode_inner_radius 1.5
+erode_min_slope -0.75
+erode_max_slope 0.75
+erode_off_speed 8.0
+erode_on_speed 20.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.0
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.8
+erode_limit 0.00 3.00 6.00
+erode_limit 0.45 1.00 5.00
+erode_limit 0.95 0.35 3.00
+erode_limit 1.50 0.05 1.35
+erode_limit 2.25 0.05 0.75
+erode_limit 3.25 0.05 0.05
+erode_lateral_scale 1.40
+texture @26BHFSXRd1Miami/Colors/berm2.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Transition Sx Berm To Base 2.5-3.5 ft trans
+friction 1.06 0
+friction 1.3 1.5
+friction 1.2 15
+friction 1.3 30
+roll_resist 43.0 63.0 20.0
+roll_resist 58.0 78.0 30.0
+roll_resist 61.0 81.0 40.0
+roll_resist 85.0 85.0 50.0
+erode_depth 2.7
+erode_lower 50.0
+erode_upper 150.0
+erode_displacement 0.95
+erode_radius 3.50
+erode_inner_depth 1.60
+erode_inner_radius 2.20
+erode_min_slope -0.75
+erode_max_slope 0.75
+erode_off_speed 12.0
+erode_on_speed 40.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.0
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.80
+erode_limit 0.00 1.20 2.30
+erode_limit 0.60 0.80 1.60
+erode_limit 1.25 0.40 0.90
+erode_limit 2.00 0.15 0.35
+erode_limit 3.00 0.05 0.05
+erode_lateral_scale 0.22
+texture @26BHFSXRd1Miami/Colors/bermt.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Jumps Sx
+friction 1.06 0
+friction 1.3 1.5
+friction 1.2 15
+friction 1.3 30
+roll_resist 43.0 63.0 20.0
+roll_resist 58.0 78.0 30.0
+roll_resist 61.0 81.0 40.0
+roll_resist 85.0 85.0 50.0
+erode_depth 6.0
+erode_lower 45.0
+erode_upper 125.0
+erode_displacement 0.45
+erode_radius 2.6
+erode_inner_depth 6.0
+erode_inner_radius 1.15
+erode_min_slope -0.85
+erode_max_slope 0.85
+erode_off_speed 8.0
+erode_on_speed 14.0
+erode_slip_base_scale 1.20
+erode_slip_scale 1.45
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.95
+erode_limit 0.00 4.50 6.50
+erode_limit 0.50 3.20 5.20
+erode_limit 1.00 2.00 4.00
+erode_limit 1.75 0.80 2.80
+erode_limit 2.75 0.20 1.20
+erode_lateral_scale 0.12
+texture @26BHFSXRd1Miami/Colors/jumpssx.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Jump Transition Sx To Base 2.5-3.5 ft trans
+friction 1.06 0
+friction 1.3 1.5
+friction 1.2 15
+friction 1.3 30
+roll_resist 43.0 63.0 20.0
+roll_resist 58.0 78.0 30.0
+roll_resist 61.0 81.0 40.0
+roll_resist 85.0 85.0 50.0
+erode_depth 3.1
+erode_lower 48.0
+erode_upper 125.0
+erode_displacement 0.65
+erode_radius 4.25
+erode_inner_depth 2.60
+erode_inner_radius 1.70
+erode_min_slope -0.75
+erode_max_slope 0.75
+erode_off_speed 10.0
+erode_on_speed 22.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.05
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.85
+erode_limit 0.00 1.70 3.20
+erode_limit 0.50 1.15 2.30
+erode_limit 1.00 0.55 1.10
+erode_limit 1.75 0.20 0.45
+erode_limit 2.75 0.05 0.10
+erode_lateral_scale 0.08
+texture @26BHFSXRd1Miami/Colors/jumpt.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Berm To Jump Transition
+friction 1.06 0
+friction 1.3 1.5
+friction 1.2 15
+friction 1.3 30
+roll_resist 43.0 63.0 20.0
+roll_resist 58.0 78.0 30.0
+roll_resist 61.0 81.0 40.0
+roll_resist 85.0 85.0 50.0
+erode_depth 4.4
+erode_lower 48.0
+erode_upper 125.0
+erode_displacement 0.55
+erode_radius 3.0
+erode_inner_depth 4.8
+erode_inner_radius 1.35
+erode_min_slope -0.80
+erode_max_slope 0.80
+erode_off_speed 9.0
+erode_on_speed 16.0
+erode_slip_base_scale 1.10
+erode_slip_scale 1.20
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.90
+erode_limit 0.00 3.25 5.25
+erode_limit 0.50 2.20 4.10
+erode_limit 1.00 1.30 2.90
+erode_limit 1.75 0.60 1.80
+erode_limit 2.50 0.20 0.80
+erode_limit 3.25 0.05 0.15
+erode_lateral_scale 0.35
+texture @26BHFSXRd1Miami/Colors/bjt.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Wall Rollers Sx
+friction 1.06 0
+friction 1.3 1.5
+friction 1.2 15
+friction 1.3 30
+roll_resist 43.0 63.0 20.0
+roll_resist 58.0 78.0 30.0
+roll_resist 61.0 81.0 40.0
+roll_resist 85.0 85.0 50.0
+erode_depth 5.5
+erode_lower 50.0
+erode_upper 120.0
+erode_displacement 0.15
+erode_radius 3.0
+erode_inner_depth 5.55
+erode_inner_radius 1.5
+erode_min_slope -0.75
+erode_max_slope 0.75
+erode_off_speed 10.0
+erode_on_speed 16.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.0
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.8
+erode_limit 0.00 4.00 6.00
+erode_limit 0.45 2.50 5.00
+erode_limit 0.95 0.80 4.00
+erode_limit 1.5 0.35 3.35
+erode_limit 2.25 0.25 3.25
+erode_limit 3.25 0.05 2.05
+texture @26BHFSXRd1Miami/Colors/wall.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Transition Wall SX Entry
+friction 1.06 0
+friction 1.3 1.5
+friction 1.2 15
+friction 1.3 30
+roll_resist 43.0 63.0 20.0
+roll_resist 58.0 78.0 30.0
+roll_resist 61.0 81.0 40.0
+roll_resist 85.0 85.0 50.0
+erode_depth 4.0
+erode_lower 50.0
+erode_upper 135.0
+erode_displacement 0.10
+erode_radius 3.75
+erode_inner_depth 2.75
+erode_inner_radius 2.0
+erode_min_slope -0.75
+erode_max_slope 0.75
+erode_off_speed 10.0
+erode_on_speed 18.0
+erode_slip_base_scale 1.0
+erode_slip_scale 0.9
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.8
+erode_limit 0.00 2.50 4.50
+erode_limit 0.60 1.25 3.25
+erode_limit 1.25 0.60 2.00
+erode_limit 2.00 0.20 0.80
+erode_limit 3.00 0.05 0.10
+erode_lateral_scale 0.45
+texture @26BHFSXRd1Miami/Colors/wallt1.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Transition Wall SX Exit
+friction 1.06 0
+friction 1.3 1.5
+friction 1.2 15
+friction 1.3 30
+roll_resist 43.0 63.0 20.0
+roll_resist 58.0 78.0 30.0
+roll_resist 61.0 81.0 40.0
+roll_resist 85.0 85.0 50.0
+erode_depth 3.25
+erode_lower 50.0
+erode_upper 135.0
+erode_displacement 0.06
+erode_radius 4.25
+erode_inner_depth 2.25
+erode_inner_radius 2.25
+erode_min_slope -0.75
+erode_max_slope 0.75
+erode_off_speed 10.0
+erode_on_speed 24.0
+erode_slip_base_scale 1.0
+erode_slip_scale 0.85
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.8
+erode_limit 0.00 2.50 4.50
+erode_limit 0.60 1.25 3.25
+erode_limit 1.25 0.60 2.00
+erode_limit 2.00 0.20 0.80
+erode_limit 3.00 0.05 0.10
+erode_lateral_scale 0.35
+texture @26BHFSXRd1Miami/Colors/wallt2.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Whoops V3
+friction 1.06 0
+friction 1.3 1.5
+friction 1.2 15
+friction 1.3 30
+roll_resist 43.0 63.0 20.0
+roll_resist 58.0 78.0 30.0
+roll_resist 61.0 81.0 40.0
+roll_resist 85.0 85.0 50.0
+erode_depth 6.8
+erode_lower 48.0
+erode_upper 145.0
+erode_displacement 0.65
+erode_radius 2.85
+erode_inner_depth 7.8
+erode_inner_radius 1.20
+erode_min_slope -0.80
+erode_max_slope 0.80
+erode_off_speed 6.0
+erode_on_speed 18.0
+erode_slip_base_scale 1.15
+erode_slip_scale 1.60
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.95
+erode_limit 0.00 2.40 2.60
+erode_limit 0.60 1.80 2.00
+erode_limit 1.25 1.10 1.25
+erode_limit 2.00 0.45 0.65
+erode_limit 3.00 0.08 0.15
+erode_lateral_scale 0.55
+texture @26BHFSXRd1Miami/Colors/10.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Whoops Transition v3 (3ft plcemnt)
+friction 1.06 0
+friction 1.3 1.5
+friction 1.2 15
+friction 1.3 30
+roll_resist 43.0 63.0 20.0
+roll_resist 58.0 78.0 30.0
+roll_resist 61.0 81.0 40.0
+roll_resist 85.0 85.0 50.0
+erode_depth 4.25
+erode_lower 50.0
+erode_upper 145.0
+erode_displacement 0.55
+erode_radius 3.9
+erode_inner_depth 3.8
+erode_inner_radius 1.7
+erode_min_slope -0.75
+erode_max_slope 0.75
+erode_off_speed 8.0
+erode_on_speed 30.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.2
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.8
+erode_limit 0.00 2.20 3.60
+erode_limit 0.75 1.50 2.60
+erode_limit 1.50 0.80 1.50
+erode_limit 2.50 0.30 0.80
+erode_limit 3.50 0.05 0.25
+erode_lateral_scale 0.65
+texture @26BHFSXRd1Miami/Colors/11.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Braking Bumps 1
+friction 1.06 0
+friction 1.3 1.5
+friction 1.2 15
+friction 1.3 30
+roll_resist 43.0 63.0 20.0
+roll_resist 58.0 78.0 30.0
+roll_resist 61.0 81.0 40.0
+roll_resist 85.0 85.0 50.0
+erode_depth 7.2
+erode_lower 48.0
+erode_upper 145.0
+erode_displacement 2.2
+erode_radius 5.6
+erode_inner_depth 3.5
+erode_inner_radius 1.6
+erode_min_slope -0.5
+erode_max_slope 0.5
+erode_off_speed 10.0
+erode_on_speed 18.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.4
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 1.2
+erode_limit 0.00 2.5 4.5
+erode_limit 0.50 1.5 3.0
+erode_limit 1.25 0.8 1.8
+erode_limit 1.75 0.3 1.2
+erode_limit 2.25 0.1 0.5
+erode_lateral_scale 0.25
+texture @26BHFSXRd1Miami/Colors/bumps1.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Braking Bumps 2
+friction 1.06 0
+friction 1.3 1.5
+friction 1.2 15
+friction 1.3 30
+roll_resist 43.0 63.0 20.0
+roll_resist 58.0 78.0 30.0
+roll_resist 61.0 81.0 40.0
+roll_resist 85.0 85.0 50.0
+erode_depth 6.8
+erode_lower 48.0
+erode_upper 145.0
+erode_displacement 2.0
+erode_radius 5.6
+erode_inner_depth 3.5
+erode_inner_radius 1.6
+erode_min_slope -0.5
+erode_max_slope 0.5
+erode_off_speed 10.0
+erode_on_speed 18.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.4
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 1.2
+erode_limit 0.00 2.5 4.5
+erode_limit 0.50 1.5 3.0
+erode_limit 1.25 0.8 1.8
+erode_limit 1.75 0.3 1.2
+erode_limit 2.25 0.1 0.5
+erode_lateral_scale 0.25
+texture @26BHFSXRd1Miami/Colors/bumps2.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Single Bump Sx
+friction 1.06 0
+friction 1.3 1.5
+friction 1.2 15
+friction 1.3 30
+roll_resist 43.0 63.0 20.0
+roll_resist 58.0 78.0 30.0
+roll_resist 61.0 81.0 40.0
+roll_resist 85.0 85.0 50.0
+erode_depth 6.7
+erode_lower 60.0
+erode_upper 160.0
+erode_displacement 1.5
+erode_radius 5.0
+erode_inner_depth 0.5
+erode_inner_radius 1.5
+erode_min_slope -0.45
+erode_max_slope 0.5
+erode_off_speed 10.0
+erode_on_speed 15.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.5
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 2.0
+erode_limit 0.00 1.20 1.20
+erode_limit 1.25 0.35 0.35
+erode_limit 1.75 0.15 0.15
+erode_limit 2.25 0.05 0.05
+erode_front_scale 1.0
+texture @26BHFSXRd1Miami/Colors/bumps3.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+
+name Sand Dirt Mix Entry
+friction 1.085 0
+friction 1.27 1.45
+friction 1.23 15
+friction 1.27 27.5
+slip_function 1
+roll_resist 53.0 73.0 45.0
+roll_resist 63.0 83.0 50.0
+roll_resist 72.0 88.0 55.0
+erode_depth 4.8
+erode_lower 50.0
+erode_upper 145.0
+erode_displacement 0.9
+erode_radius 3.2
+erode_inner_depth 1.8
+erode_inner_radius 1.4
+erode_min_slope -0.55
+erode_max_slope 0.55
+erode_off_speed 12.0
+erode_on_speed 30.0
+erode_slip_base_scale 0.85
+erode_slip_scale 1.00
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.75
+erode_limit 0.00 1.50 2.30
+erode_limit 0.75 0.90 1.30
+erode_limit 1.50 0.35 0.60
+erode_limit 2.50 0.05 0.15
+erode_lateral_scale 0.40
+texture @26BHFSXRd1Miami/Colors/15.png
+roost texture=@26BHFSXRd1Miami/tiles/sandroost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/tiles/sandroost2.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/tiles/sandroost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/tiles/sandroost3.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Sand Dirt Mix Exit
+friction 1.085 0
+friction 1.27 1.45
+friction 1.23 15
+friction 1.27 27.5
+slip_function 1
+roll_resist 53.0 73.0 45.0
+roll_resist 63.0 83.0 50.0
+roll_resist 72.0 88.0 55.0
+erode_depth 5.6
+erode_lower 45.0
+erode_upper 145.0
+erode_displacement 1.2
+erode_radius 3.6
+erode_inner_depth 2.4
+erode_inner_radius 1.5
+erode_min_slope -0.60
+erode_max_slope 0.60
+erode_off_speed 10.0
+erode_on_speed 24.0
+erode_slip_base_scale 1.00
+erode_slip_scale 1.15
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.85
+erode_limit 0.00 1.80 2.60
+erode_limit 0.75 1.10 1.60
+erode_limit 1.50 0.45 0.80
+erode_limit 2.50 0.10 0.25
+erode_lateral_scale 0.50
+texture @26BHFSXRd1Miami/Colors/16.png
+roost texture=@26BHFSXRd1Miami/tiles/sandroost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/tiles/sandroost2.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/tiles/sandroost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/tiles/sandroost3.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Sand Straight
+friction 1.15 0
+friction 1.3 1.4
+friction 1.3 15
+friction 1.3 25
+slip_function 2
+roll_resist 84 102 92
+roll_resist 84 102 90
+roll_resist 101 112 83
+erode_depth 6.8
+erode_lower 48.0
+erode_upper 150.0
+erode_displacement 1.35
+erode_radius 3.2
+erode_inner_depth 3.2
+erode_inner_radius 2.0
+erode_min_slope -0.45
+erode_max_slope 0.45
+erode_off_speed 12.0
+erode_on_speed 42.0
+erode_slip_base_scale 1.10
+erode_slip_scale 1.55
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.90
+erode_limit 0.00 2.20 2.40
+erode_limit 0.60 1.70 1.80
+erode_limit 1.25 1.15 1.25
+erode_limit 2.00 0.55 0.70
+erode_limit 3.00 0.08 0.12
+erode_lateral_scale 1.30
+texture @26BHFSXRd1Miami/Colors/sand1.png
+roost texture=@26BHFSXRd1Miami/tiles/sandroost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/tiles/sandroost2.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/tiles/sandroost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/tiles/sandroost3.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Sand Rut
+friction 1.15 0
+friction 1.3 1.4
+friction 1.3 15
+friction 1.3 25
+slip_function 2
+roll_resist 85 105 95
+roll_resist 85 105 93
+roll_resist 103 115 85
+erode_depth 8.5
+erode_lower 40.0
+erode_upper 140.0
+erode_displacement 1.4
+erode_radius 3.4
+erode_inner_depth 7.0
+erode_inner_radius 1.0
+erode_min_slope -0.8
+erode_max_slope 0.8
+erode_off_speed 9.0
+erode_on_speed 15.0
+erode_slip_base_scale 0.85
+erode_slip_scale 1.20
+erode_slip_lower 0.0
+erode_slip_upper 6.0
+erode_downhill_scale 0.70
+erode_limit 0.00 3.00 5.50
+erode_limit 0.50 2.60 4.80
+erode_limit 1.00 2.20 4.20
+erode_limit 1.75 1.50 3.00
+erode_limit 2.50 0.90 1.80
+erode_limit 3.50 0.25 0.90
+erode_lateral_scale 0.18
+texture @26BHFSXRd1Miami/Colors/sand5.png
+roost texture=@26BHFSXRd1Miami/tiles/sandroost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/tiles/sandroost2.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/tiles/sandroost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/tiles/sandroost3.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Sand Rut Transition
+friction 1.15 0
+friction 1.3 1.4
+friction 1.3 15
+friction 1.3 25
+slip_function 2
+roll_resist 85 105 95
+roll_resist 85 105 93
+roll_resist 103 115 85
+erode_depth 7.8
+erode_lower 42.0
+erode_upper 145.0
+erode_displacement 1.7
+erode_radius 3.0
+erode_inner_depth 4.8
+erode_inner_radius 1.45
+erode_min_slope -0.65
+erode_max_slope 0.65
+erode_off_speed 9.0
+erode_on_speed 20.0
+erode_slip_base_scale 1.05
+erode_slip_scale 1.40
+erode_slip_lower 0.0
+erode_slip_upper 5.5
+erode_downhill_scale 0.90
+erode_limit 0.00 2.9 5.2
+erode_limit 0.60 2.4 4.4
+erode_limit 1.20 1.8 3.2
+erode_limit 2.00 1.0 1.8
+erode_limit 3.00 0.25 0.6
+erode_lateral_scale 0.65
+texture @26BHFSXRd1Miami/Colors/sand4.png
+roost texture=@26BHFSXRd1Miami/tiles/sandroost.png count=1 size=0.45 grow=3.5 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=160 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/tiles/sandroost2.png count=1 size=0.45 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=160 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Sand Rollers Race
+friction 1.15 0
+friction 1.3 1.4
+friction 1.3 15
+friction 1.3 25
+slip_function 2
+roll_resist 89 108 96
+roll_resist 89 108 94
+roll_resist 106 118 87
+erode_depth 10.5
+erode_lower 38.0
+erode_upper 150.0
+erode_displacement 4.8
+erode_radius 10.2
+erode_inner_depth 1.8
+erode_inner_radius 3.8
+erode_min_slope -0.9
+erode_max_slope 0.9
+erode_off_speed 3.5
+erode_on_speed 8.5
+erode_slip_base_scale 1.9
+erode_slip_scale 2.2
+erode_slip_lower 0.0
+erode_slip_upper 7.0
+erode_downhill_scale 1.5
+erode_limit 0.00 5.8 10.5
+erode_limit 0.50 4.8 9.0
+erode_limit 1.00 3.8 7.2
+erode_limit 2.00 2.5 5.0
+erode_limit 3.00 1.2 2.5
+erode_limit 4.00 0.4 1.0
+erode_lateral_scale 0.05
+texture @26BHFSXRd1Miami/Colors/sand2.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Flat Sand Rollers (Fast Forming)
+friction 1.15 0
+friction 1.3 1.4
+friction 1.3 15
+friction 1.3 25
+slip_function 2
+roll_resist 90 110 98
+roll_resist 90 110 95
+roll_resist 108 120 88
+erode_depth 13.0
+erode_lower 35.0
+erode_upper 150.0
+erode_displacement 7.0
+erode_radius 12.4
+erode_inner_depth 1.5
+erode_inner_radius 4.3
+erode_min_slope -0.9
+erode_max_slope 0.9
+erode_off_speed 1.5
+erode_on_speed 5.5
+erode_slip_base_scale 2.5
+erode_slip_scale 2.8
+erode_slip_lower 0.0
+erode_slip_upper 7.0
+erode_downhill_scale 1.5
+erode_limit 0.00 6.5 12.0
+erode_limit 0.50 5.5 10.5
+erode_limit 1.00 4.5 8.5
+erode_limit 2.00 3.0 6.0
+erode_limit 3.00 1.5 3.0
+erode_limit 4.00 0.5 1.2
+erode_lateral_scale 0.03
+texture @26BHFSXRd1Miami/Colors/sand3.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Sand Bumps
+friction 1.15 0
+friction 1.30 1.4
+friction 1.30 15
+friction 1.30 25
+slip_function 2
+roll_resist 84 102 92
+roll_resist 84 102 90
+roll_resist 101 112 83
+erode_depth 8.0
+erode_lower 40
+erode_upper 140
+erode_displacement 1.9
+erode_radius 4.8
+erode_inner_depth 3.5
+erode_inner_radius 2.1
+erode_min_slope -0.75
+erode_max_slope 0.75
+erode_off_speed 6
+erode_on_speed 12
+erode_slip_base_scale 1.25
+erode_slip_scale 1.45
+erode_slip_lower 0
+erode_slip_upper 6
+erode_downhill_scale 1.1
+erode_limit 0.00 3.2 5.8
+erode_limit 0.60 2.7 4.9
+erode_limit 1.20 2.0 3.6
+erode_limit 2.00 1.1 2.0
+erode_limit 3.00 0.35 0.9
+erode_lateral_scale 0.10
+texture @26BHFSXRd1Miami/Colors/22.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Mulch Mix Base
+friction 1.08 0
+friction 1.22 1.5
+friction 1.18 15
+friction 1.22 28
+roll_resist 65.0 85.0 55.0
+roll_resist 75.0 95.0 65.0
+roll_resist 90.0 110.0 70.0
+erode_depth 3.60
+erode_lower 50.0
+erode_upper 135.0
+erode_displacement 0.65
+erode_radius 3.40
+erode_inner_depth 2.00
+erode_inner_radius 1.80
+erode_min_slope -0.65
+erode_max_slope 0.65
+erode_off_speed 10.0
+erode_on_speed 22.0
+erode_slip_base_scale 1.00
+erode_slip_scale 1.10
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.95
+erode_limit 0.00 1.80 2.80
+erode_limit 0.60 1.00 1.80
+erode_limit 1.30 0.45 0.90
+erode_limit 2.00 0.15 0.35
+erode_limit 3.00 0.05 0.05
+erode_lateral_scale 0.25
+texture @26BHFSXRd1Miami/Colors/mulch4.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Mulch Mix Jump
+friction 1.08 0
+friction 1.22 1.5
+friction 1.18 15
+friction 1.22 28
+roll_resist 65.0 85.0 55.0
+roll_resist 75.0 95.0 65.0
+roll_resist 90.0 110.0 70.0
+erode_depth 5.5
+erode_lower 50.0
+erode_upper 120.0
+erode_displacement 0.15
+erode_radius 3.0
+erode_inner_depth 5.55
+erode_inner_radius 1.5
+erode_min_slope -0.75
+erode_max_slope 0.75
+erode_off_speed 10.0
+erode_on_speed 16.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.0
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.8
+erode_limit 0.00 4.00 6.00
+erode_limit 0.45 2.50 5.00
+erode_limit 0.95 0.80 4.00
+erode_limit 1.5 0.35 3.35
+erode_limit 2.25 0.25 3.25
+erode_limit 3.25 0.05 2.05
+texture @26BHFSXRd1Miami/Colors/mulch1.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Mulch Mix Berm
+friction 1.08 0
+friction 1.22 1.5
+friction 1.18 15
+friction 1.22 28
+roll_resist 65.0 85.0 55.0
+roll_resist 75.0 95.0 65.0
+roll_resist 90.0 110.0 70.0
+erode_depth 4.8
+erode_lower 48.0
+erode_upper 125.0
+erode_displacement 0.35
+erode_radius 3.10
+erode_inner_depth 5.40
+erode_inner_radius 1.70
+erode_min_slope -0.60
+erode_max_slope 0.60
+erode_off_speed 8.0
+erode_on_speed 18.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.15
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.90
+erode_limit 0.00 2.80 5.00
+erode_limit 0.50 1.80 3.80
+erode_limit 1.00 1.00 2.50
+erode_limit 1.75 0.40 1.20
+erode_limit 2.75 0.10 0.40
+erode_lateral_scale 1.35
+texture @26BHFSXRd1Miami/Colors/mulch.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Mulch Berm Transition (4ft transiton)
+friction 1.08 0
+friction 1.22 1.5
+friction 1.18 15
+friction 1.22 28
+roll_resist 65.0 85.0 55.0
+roll_resist 75.0 95.0 65.0
+roll_resist 90.0 110.0 70.0
+erode_depth 4.75
+erode_lower 50.0
+erode_upper 125.0
+erode_displacement 0.40
+erode_radius 2.60
+erode_inner_depth 4.60
+erode_inner_radius 1.45
+erode_min_slope -0.60
+erode_max_slope 0.60
+erode_off_speed 9.0
+erode_on_speed 18.0
+erode_slip_base_scale 1.00
+erode_slip_scale 1.10
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.90
+erode_limit 0.00 2.40 4.20
+erode_limit 0.50 1.50 3.00
+erode_limit 1.25 0.60 1.70
+erode_limit 2.00 0.20 0.60
+erode_limit 3.00 0.05 0.10
+erode_lateral_scale 0.70
+texture @26BHFSXRd1Miami/Colors/mulcht.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Mulch Mix Bump
+friction 1.08 0
+friction 1.22 1.5
+friction 1.18 15
+friction 1.22 28
+roll_resist 65.0 85.0 55.0
+roll_resist 75.0 95.0 65.0
+roll_resist 90.0 110.0 70.0
+erode_depth 6.25
+erode_lower 50.0
+erode_upper 150.0
+erode_displacement 3.75
+erode_radius 7.5
+erode_inner_depth 2.0
+erode_inner_radius 2.0
+erode_min_slope -0.5
+erode_max_slope 0.5
+erode_off_speed 10.0
+erode_on_speed 15.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.5
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 1.5
+erode_limit 0.00 2.0 2.0
+erode_limit 0.75 1.5 1.5
+erode_limit 1.5 1.0 1.0
+erode_limit 2.00 0.5 0.5
+erode_limit 2.5 0.05 0.05
+erode_lateral_scale 0.13
+texture @26BHFSXRd1Miami/Colors/mulch2.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Mulch Base to Dirt Transition (8ft transiton)
+friction 1.07 0
+friction 1.25 1.4
+friction 1.19 14
+friction 1.25 29
+roll_resist 53.0 73.0 40.0
+roll_resist 63.0 83.0 48.0
+roll_resist 73.0 89.0 54.0
+erode_depth 3.10
+erode_lower 50.0
+erode_upper 140.0
+erode_displacement 1.10
+erode_radius 4.20
+erode_inner_depth 2.00
+erode_inner_radius 1.80
+erode_min_slope -0.70
+erode_max_slope 0.70
+erode_off_speed 10.0
+erode_on_speed 28.0
+erode_slip_base_scale 1.00
+erode_slip_scale 1.05
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.90
+erode_limit 0.00 1.60 2.80
+erode_limit 0.60 0.90 1.90
+erode_limit 1.40 0.40 0.90
+erode_limit 2.20 0.15 0.35
+erode_limit 3.20 0.05 0.05
+erode_lateral_scale 0.12
+texture @26BHFSXRd1Miami/Colors/mulcht1.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name after start sx
+friction 1.1 1.4
+friction 1.1 14
+friction 1.15 30
+roll_resist 0 35 0
+roll_resist 45 65 10
+roll_resist 50 80 40
+erode_depth 1.8
+erode_lower 40.0
+erode_upper 140.0
+erode_displacement 0.12
+erode_radius 2.8
+erode_inner_depth 6.25
+erode_inner_radius 1.2
+erode_min_slope -0.75
+erode_max_slope 0.75
+erode_off_speed 9.0
+erode_on_speed 15.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.0
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.85
+erode_limit 0.00 4.00 6.00
+erode_limit 0.45 2.25 4.75
+erode_limit 0.95 0.70 3.80
+erode_limit 1.5 0.30 3.25
+erode_limit 2.25 0.20 3.00
+erode_limit 3.25 0.05 2.00
+texture @26BHFSXRd1Miami/Colors/29.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Moto Jumps
+friction 1.0 0
+friction 1.2 1.5
+friction 1.1 15
+friction 1.2 30
+roll_resist 40.0 60.0 35.0
+roll_resist 50.0 70.0 45.0
+erode_depth 4.5
+erode_lower 50.0
+erode_upper 120.0
+erode_displacement 0.15
+erode_radius 8.0
+erode_inner_depth 3.55
+erode_inner_radius 3.5
+erode_min_slope -0.75
+erode_max_slope 0.75
+erode_off_speed 10.0
+erode_on_speed 16.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.0
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.8
+erode_limit 0.00 2.00 3.00
+erode_limit 0.45 1.50 2.00
+erode_limit 0.95 0.80 1.50
+erode_limit 1.5 0.35 1.00
+erode_limit 2.25 0.25 0.75
+erode_limit 3.25 0.05 .25
+texture @26BHFSXRd1Miami/Colors/32.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Moto Braking Bumps
+friction 1.0 0
+friction 1.2 1.5
+friction 1.1 15
+friction 1.2 30
+roll_resist 40.0 60.0 35.0
+roll_resist 50.0 70.0 45.0
+erode_depth 6.25
+erode_lower 50.0
+erode_upper 150.0
+erode_displacement 3.75
+erode_radius 7.5
+erode_inner_depth 2.0
+erode_inner_radius 2.0
+erode_min_slope -0.5
+erode_max_slope 0.5
+erode_off_speed 10.0
+erode_on_speed 15.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.5
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 1.5
+erode_limit 0.00 2.0 2.0
+erode_limit 0.75 1.5 1.5
+erode_limit 1.5 1.0 1.0
+erode_limit 2.00 0.5 0.5
+erode_limit 2.5 0.05 0.05
+erode_lateral_scale 0.13
+texture @26BHFSXRd1Miami/Colors/32.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Mx Corner
+friction 1.0 0
+friction 1.2 1.5
+friction 1.1 15
+friction 1.2 30
+roll_resist 40.0 60.0 35.0
+roll_resist 50.0 70.0 45.0
+erode_depth 3.8
+erode_lower 50.0
+erode_upper 120.0
+erode_displacement 0.35
+erode_radius 3.8
+erode_inner_depth 5.65
+erode_inner_radius 2.3
+erode_min_slope -0.62
+erode_max_slope 0.62
+erode_off_speed 10.0
+erode_on_speed 16.0
+erode_slip_base_scale 1.0
+erode_slip_scale 1.0
+erode_slip_lower 0.0
+erode_slip_upper 5.0
+erode_downhill_scale 0.8
+erode_limit 0.00 3.00 6.00
+erode_limit 0.45 2.0 4.00
+erode_limit 0.95 0.35 3.00
+erode_limit 1.5 0.05 1.35
+erode_limit 2.25 0.05 0.75
+erode_limit 2.75 0.05 0.05
+erode_lateral_scale 1.5
+texture @26BHFSXRd1Miami/Colors/34.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Sand Rollers Race
+friction 1.15 0
+friction 1.3 1.4
+friction 1.3 15
+friction 1.3 25
+roll_resist 89 108 96
+roll_resist 89 108 94
+roll_resist 106 118 87
+erode_depth 10.5
+erode_lower 38.0
+erode_upper 150.0
+erode_displacement 4.8
+erode_radius 10.2
+erode_inner_depth 1.8
+erode_inner_radius 3.8
+erode_min_slope -0.9
+erode_max_slope 0.9
+erode_off_speed 3.5
+erode_on_speed 8.5
+erode_slip_base_scale 1.9
+erode_slip_scale 2.2
+erode_slip_lower 0.0
+erode_slip_upper 7.0
+erode_downhill_scale 1.5
+erode_limit 0.00 5.8 10.5
+erode_limit 0.50 4.8 9.0
+erode_limit 1.00 3.8 7.2
+erode_limit 2.00 2.5 5.0
+erode_limit 3.00 1.2 2.5
+erode_limit 4.00 0.4 1.0
+erode_lateral_scale 0.05
+texture @26BHFSXRd1Miami/Colors/35.png
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.5 grow=5.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=2 size=0.5 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.3 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=-128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+roost texture=@26BHFSXRd1Miami/colors/roost.png count=1 size=0.3 grow=3.0 drag=5 slow_speed=0.0 fast_speed=64.0 slow_angle=0.2 fast_angle=0.2 r=179 g=151 b=119 a=170 fade_r=20 fade_g=0 fade_b=0 fade_a=128
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x4.png size=4 aspect=0.5 spacing=3 speed_threshold=-20
+treadmark texture=@26BHFSXRd1Miami/colors/tread/dirt2x8.png size=8 aspect=0.25 spacing=6
+addtile
+
+name Start Grate
+friction 1.2 0
+roll_resist 10 20 0
+erode_depth 0
+erode_inner_depth 0
+erode_lower 50
+erode_upper 200.0
+erode_displacement 5.0
+erode_radius 5.0
+erode_max_slope 0.6
+texture @26BHFSXRd1Miami/Colors/start.png
+addtile
+
+name fmx
+friction 5.0 0
+friction 10 1
+friction 50.0 3.5
+roll_resist 0
+erode_depth 0.0
+erode_lower 0.0
+erode_upper 0.0
+erode_displacement 0.0
+erode_radius 0.0
+erode_max_slope 0.0
+texture @26BHFSXRd1Miami/Colors/fmx.png
+addtile

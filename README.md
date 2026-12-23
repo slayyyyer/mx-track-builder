@@ -14,9 +14,10 @@ Sizes come from measuring real tracks, and every build is checked for blocked la
 
 - Windows with MX Simulator
 - Python 3 with `numpy`, `scipy`, `pillow` and `PyYAML`: `py -3 -m pip install numpy scipy pillow PyYAML`
-- The installed track each type borrows its scenery from: `26BHFSXRd1Miami` (supercross), `oakhill2025` (outdoor), or `cj_dustbowl` with `oakhill2025` (the flowing example). You can [set up a different one](mx-track-builder/references/packs.md).
 
-No game assets are included. Built tracks point at models and textures in those installed tracks, so anyone riding yours needs them too, unless the track file says `own_assets: true`, which copies the ones it uses into the track. Either way they are someone else's work: ask their makers before releasing anything.
+The stadium, blocks, gates, trees, dirt and sky its tracks use come with it, and every build copies what it uses into the track, so neither you nor anyone riding yours needs another track installed. You can [use the scenery of a track you have](mx-track-builder/references/packs.md) instead.
+
+That scenery is other people's work: [whose it is](mx-track-builder/assets/CREDITS.md). Ask its makers before releasing a track that uses it.
 
 ## Install
 
@@ -36,6 +37,8 @@ codex plugin add mx-track-builder@mx-track-builder
 
 Start a new session, then ask for a track.
 
+The download is about 230 MB, nearly all of it scenery. Claude Code gives up on one after two minutes; on a slow connection, set the environment variable `CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS` to `600000` first, which allows ten.
+
 ## Without an assistant
 
 From the inner `mx-track-builder` folder:
@@ -49,7 +52,7 @@ python scripts/mxs.py loadtest examples/outdoor.yaml
 
 Every field is described in [track-file.md](mx-track-builder/references/track-file.md).
 
-Tests: `python -m unittest discover -s tests`, also from the inner folder.
+Tests: `python -m unittest discover -s tests`, also from the inner folder. After changing a file in `packs`, run `python tools/collect_scenery.py` from the outer folder, with the source tracks installed, to refresh `assets`.
 
 ## Version 2
 
@@ -57,4 +60,4 @@ Version 2 is a rewrite and does not read version 1 track files. Version 1 is in 
 
 ## License
 
-[MIT](LICENSE). It covers this plugin only, not the models, textures and tracks it borrows from, which belong to their makers.
+[MIT](LICENSE). It covers the plugin itself, not the models, textures and other files in [`mx-track-builder/assets`](mx-track-builder/assets/CREDITS.md), which belong to their makers.

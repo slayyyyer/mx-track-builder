@@ -134,7 +134,8 @@ class Track:
         if not re.fullmatch(r"[A-Za-z0-9_.-]{2,40}", self.name) or ".." in self.name:
             raise SpecError("name must be 2-40 letters, numbers, _ - or . (it becomes the folder name)")
         self.title = str(d.get("title", self.name))
-        self.own_assets = bool(d.get("own_assets", False))
+        own = d.get("own_assets")                    # left out: only what comes with the plugin is copied in
+        self.own_assets = own if own is None else bool(own)
         self.kind = d.get("type")
         if self.kind not in DEFAULTS:
             raise SpecError("type must be sx (supercross) or mx (outdoor)")
@@ -193,13 +194,10 @@ class Track:
             raise SpecError("finish.at is past the end of its straight")
         self.art = Art(self, d.get("art"))
 
-    @property
-    def src(self):
-        """Folder of the track the scenery comes from (unpacked from its .saf if need be)."""
-        from .saf import source_dir
-        if not hasattr(self, "_src"):
-            self._src = source_dir(self.pack["track"])
-        return self._src
+    def borrowed(self, path):
+        """A file of the track the scenery comes from."""
+        from .saf import borrowed
+        return borrowed(self.pack["track"], path)
 
     def _berm(self, sweep, spec):
         if spec is not None:

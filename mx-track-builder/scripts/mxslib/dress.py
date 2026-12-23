@@ -27,7 +27,7 @@ def sun(text):
 
 
 def read(t, name):
-    with open(os.path.join(t.src, name), encoding="latin-1") as f:
+    with open(t.borrowed(name), encoding="latin-1") as f:
         return f.read()
 
 
@@ -448,8 +448,7 @@ def write_tints(t, out):
     for kind, colour in want.items():
         v = t.pack["decals"].get(kind) or []
         for f in [v] if isinstance(v, str) else v:
-            src = os.path.join(t.src, f)
-            with Image.open(src) as im:
+            with Image.open(t.borrowed(f)) as im:
                 a = np.array(im.convert("RGBA"), np.float32)
             on = a[..., 3] > 128
             gain = colour / np.maximum(a[..., :3][on].mean(0), 1)
@@ -458,9 +457,8 @@ def write_tints(t, out):
             Image.fromarray(a.astype(np.uint8)).save(os.path.join(out, name))
             stem, ext = os.path.splitext(f)
             for extra in ("_tnorm", "_tspec", "_norm", "_spec"):
-                if os.path.exists(os.path.join(t.src, stem + extra + ext)):
-                    shutil.copyfile(os.path.join(t.src, stem + extra + ext),
-                                    os.path.join(out, os.path.splitext(name)[0] + extra + ext))
+                if os.path.exists(t.borrowed(stem + extra + ext)):
+                    shutil.copyfile(t.borrowed(stem + extra + ext), os.path.join(out, os.path.splitext(name)[0] + extra + ext))
 
 
 def mx_decals(t):

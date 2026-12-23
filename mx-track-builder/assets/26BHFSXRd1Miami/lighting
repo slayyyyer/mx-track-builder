@@ -1,0 +1,18 @@
+sun_vector [ -0.7912 0.2588 0.5540 ]
+sun_color [ 0.7500 0.7300 0.6700 ]
+ambient [ 0.5200 0.5100 0.4800 ]
+sky_n @26BHFSXRd1Miami/sky/skybox-1.png
+sky_e @26BHFSXRd1Miami/sky/skybox-0.png
+sky_s @26BHFSXRd1Miami/sky/skybox-2.png
+sky_w @26BHFSXRd1Miami/sky/skybox-3.png
+sky_u @26BHFSXRd1Miami/sky/skybox-4.png
+sky_env @26BHFSXRd1Miami/sky/skybox-4.png
+flare_element [ 0.0 1.0 ] [ 0.2 0.2 0.2 ] 0.20 @glare.png
+flare_element [ 0.0 -0.0 ] [ 0.0 0.0 0.1 ] 0.08 @glare.png
+flare_element [ 0.0 -0.25 ] [ 0.0 0.1 0.0 ] 0.05 @glare.png
+flare_element [ 0.0 -0.5 ] [ 0.1 0.0 0.0 ] 0.20 @glare.png
+flare_element [ 0.0 -0.9 ] [ 0.0 0.0 0.0625 ] 0.4 @ring.png
+flare_element [ 0.0 -0.95 ] [ 0.0 0.0625 0.0 ] 0.5 @ring.png
+flare_element [ 0.0 -1.0 ] [ 0.0625 0.0 0.0 ] 0.6 @ring.png
+flare_vector [ -0.6851	0.6705	0.2846 ]
+dynamic_lighting 1

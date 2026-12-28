@@ -3,7 +3,7 @@ import math
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, gaussian_filter1d, maximum_filter1d
 
 from .shapes import SpecError, profile, smooth
 
@@ -42,6 +42,8 @@ def obstacles(t, berms=True):
     else:
         flat, foot = t.half, t.edge
     reach = 1.0 if t.kind == "sx" else 1.15
+    if t.real:                                       # these are shaped like the real ones, so they stay as they are
+        skew = sag = spread = np.zeros((t.n, t.n), np.float32)
     if t.curve:
         return flow_obstacles(t, H, berms, skew, sag, spread, reach)
     for leg in t.legs:
@@ -87,6 +89,8 @@ def flow_obstacles(t, H, berms, skew, sag, spread, reach):
         hw = c.value(c.hw, q)
         a = np.abs(l) + 2.5 * spread[w][near]
         side = np.where(a < hw + 20, 1 - smooth((a - hw - 1) / 19), 0)
+        if t.real:
+            side = side * inner(c, q, l)
         h = H[w]
         h[near] = np.maximum(h[near], profile(g, q + 3.0 * skew[w][near]) * (1 + 0.07 * sag[w][near]) * side)
     for b0, b1 in c.bends(c.berm) if berms else ():
@@ -95,6 +99,27 @@ def flow_obstacles(t, H, berms, skew, sag, spread, reach):
         h = H[w]
         h[near] = np.maximum(h[near], c.value(c.berm, q) * np.interp(out - (hw - 17.1), BERM_R * reach, BERM_H, left=0, right=0))
     return H
+
+
+def inner(c, q, l):
+    """Shoulders end before the middle of a tight bend, where one spot is beside many places on the lap at once."""
+    k = int(80 / c.step)                             # from 40 ft before the bend, so it does not start all at once
+    left, right = (maximum_filter1d(np.maximum(v, 0), k, mode="wrap") for v in (c.K, -c.K))
+    return 1 - smooth((np.where(l > 0, c.value(left, q), c.value(right, q)) * np.abs(l) - .6) / .3)
+
+
+def real_jumps(t):
+    """The jumps that stand on real ground, to be taken off it: the same shoulders as `flow_obstacles` gives the ones
+    that take their place, and one stretch at a time as well, so that two lanes side by side meet without a crease."""
+    c, J = t.curve, np.zeros((t.n, t.n))
+    for a, g in t.real.jumps(c):
+        s0, s1 = a * c.step, (a + len(g) - 1) * c.step
+        far = float(c.value(c.hw, np.linspace(s0, s1, 25)).max()) + 22
+        w, near, q, l = flow_patch(t, s0 - 6, s1 + 6, far)
+        side = (1 - smooth((np.abs(l) - c.value(c.hw, q) - 1) / 19)) * inner(c, q, l)
+        j = J[w]
+        j[near] = np.maximum(j[near], np.interp(q, np.linspace(s0, s1, len(g)), g, left=0, right=0) * side)
+    return J
 
 
 def blur(H, sigma_px=1.3):
@@ -119,7 +144,7 @@ def noise(seed, n, cells):
 
 def natural(t):
     g = t.ground
-    relief, n = float(g.get("relief", 0 if t.base else 30)), 513
+    relief, n = float(g.get("relief", 0 if t.base or t.real else 30)), 513
     f = sum(w * noise(t.seed + k, n, c) for k, (c, w) in enumerate(((3, 1.0), (6, .45), (13, .16), (29, .05))))
     f = (f - f.min()) / (f.max() - f.min()) * relief
     x = np.linspace(0, t.world, n)
@@ -132,7 +157,8 @@ def natural(t):
         f = f + hh * np.exp(-((X - hx) ** 2 + (Z - hz) ** 2) / (2 * (width / 4) ** 2))
     if g.get("dunes"):
         f = f + dunes(t, g["dunes"], X, Z)
-    return upsample(f, t.n) + (t.base.ground(t) if t.base else 0)
+    under = t.base or t.real
+    return upsample(f, t.n) + (under.ground(t) if under else 0)
 
 
 FORM = {"xz", "path", "height", "width", "flat", "ragged"}
@@ -226,8 +252,13 @@ def outdoor_ground(t):
     s = np.r_[0, np.hypot(*np.diff(p, axis=0).T)].cumsum()
     q = np.linspace(0, s[-1], int(s[-1] / step))     # even spacing, or the bed steps where lines meet arcs
     p = np.c_[np.interp(q, s, p[:, 0]), np.interp(q, s, p[:, 1])]
-    bed = ring_smooth(sample(B, t.scale, p[:-1, 0], p[:-1, 1]), float(t.ground.get("grade_smoothing", 60)) / step)
     c = t.curve
+    if t.real:                                       # the ground as it is, with only its jumps taken off
+        above = np.interp(q[:-1], c.s, t.real.along(c)[1], period=c.lap)
+        bed = ring_smooth(sample(B, t.scale, p[:-1, 0], p[:-1, 1]) - above, 2)
+        lift = c.value(c.lift, q) + float(t.ground.get("raise", 0))
+    else:
+        bed = ring_smooth(sample(B, t.scale, p[:-1, 0], p[:-1, 1]), float(t.ground.get("grade_smoothing", 60)) / step)
     if c:                                            # a line can lift or sink the bed from point to point
         bed = bed + c.value(c.lift, q[:-1])
     bed = np.r_[bed, bed[:1]] + float(t.ground.get("raise", 0))
@@ -237,7 +268,7 @@ def outdoor_ground(t):
     lap_h = np.interp(S, np.arange(len(bed)), bed)
     cam = float(t.ground.get("camber", 0))
     tilt = 0
-    if cam:                                          # keep part of the hillside's slope across the track: off-camber turns
+    if cam and not t.real:                           # keep part of the hillside's slope across the track: off-camber turns
         raw = np.r_[sample(B, t.scale, p[:-1, 0], p[:-1, 1]), 0]
         raw[-1] = raw[0]
         tilt = cam * (B - np.interp(S, np.arange(len(raw)), raw))
@@ -260,6 +291,10 @@ def outdoor_ground(t):
     lim = 0.05 * st.open_from                        # about 5 percent at most
     h0 = float(np.clip(np.mean(sample(B, t.scale, gx, gz)), h1 - lim, h1 + lim))
     run = np.where(qq < st.open_from, h0 + (h1 - h0) * smooth(qq / st.open_from), lap_side)
+    if t.real:                                       # its own real slope, running into the lap at the end
+        own = gaussian_filter1d(sample(B, t.scale, *st.world(qq, st.mid(qq)[0])), 20 / 4, mode="nearest")
+        meet = bed[np.hypot(p[:, 0] - end[0], p[:, 1] - end[1]).argmin()]
+        run = own + (meet - own) * smooth((qq - st.length + 80) / 80)
     m = max(st.half) + 90
     a = st.world(-40, 0)
     w, X, Z = window(t, min(a[0], end[0]) - m, max(a[0], end[0]) + m, min(a[1], end[1]) - m, max(a[1], end[1]) + m)
@@ -275,10 +310,16 @@ def outdoor_ground(t):
         flat[w] = ws
         tilt = tilt * (1 - flat)
     L = lap_h + tilt
-    if c:
+    if t.real:
+        lap = np.arange(len(bed))
+        own = B - real_jumps(t) + np.interp(S, lap, lift) + tilt
+        L = own * (1 - flat) + lap_h * flat          # level from side to side where the start runs in
+    elif c:
         L = extend(t, L, D)
     wl = 1 - smooth((D - (t.edge + 2)) / 42)
     G = G * (1 - wl) + L * wl
+    if t.real:                                       # nothing was cut into it, so there is no crease to round
+        return G, D
     soft = smooth((D - (t.edge + 2)) / 25)           # rounds the crease on the inside of tight corners
     return G * (1 - soft) + blur(G, 4 / t.scale) * soft, D
 
@@ -492,8 +533,10 @@ def build(t):
         return blur(H) + W + (around(t) if t.ground.get("around") else 0), None
     G, D = outdoor_ground(t)
     H = blur(H, 1.6)
-    rough = (noise(t.seed + 50, t.n, 260) * 0.25 + noise(t.seed + 51, t.n, 700) * 0.1) * float(t.ground.get("rough", 1))
+    rough = (noise(t.seed + 50, t.n, 260) * 0.25 + noise(t.seed + 51, t.n, 700) * 0.1) * float(t.ground.get("rough", 0.3 if t.real else 1))
     roll = noise(t.seed + 55, t.n, 28) * 1.2 + noise(t.seed + 56, t.n, 60) * 0.5   # the lane is never dead flat
+    if t.real:
+        roll = 0                                     # real ground has its own
     xs = np.arange(t.n) * t.scale
     X, Z = np.meshgrid(xs, xs)
     q, lat = t.start.local(X, Z)

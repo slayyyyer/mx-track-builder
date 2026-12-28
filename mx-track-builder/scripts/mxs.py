@@ -1,6 +1,7 @@
 """MX Simulator track tools. Run `python mxs.py` for the list of commands."""
 import argparse
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -9,11 +10,13 @@ try:
 except ImportError as e:
     sys.exit(f"Missing Python package: {e.name}. Install with: python -m pip install numpy pillow PyYAML scipy")
 import numpy as np  # noqa: E402
+import yaml  # noqa: E402
 
 from mxslib import game, measure  # noqa: E402
 from mxslib.build import build  # noqa: E402
 from mxslib.check import check, close_pass, close_text  # noqa: E402
 from mxslib.layout import SpecError, Track, game_dir  # noqa: E402
+from mxslib.real import CREDIT, SHARP, grab, read_jumps  # noqa: E402
 
 
 def folder(name):
@@ -50,7 +53,52 @@ def cmd_build(a):
     print(f"picture {r['picture']}\nborrows from {t.pack['track']}. {t.pack['credit']}")
     if t.base:
         print(f"on the ground of {t.base.name}, which was only read")
+    if t.real:
+        print(f"on real ground, survey {t.real.survey}. {CREDIT}")
     return show_check(a)
+
+
+def cmd_grab(a):
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{2,40}", a.name):
+        raise SpecError("--name is 2-40 letters, numbers, _ - or .")
+    out = os.path.abspath(a.out or ".")
+    os.makedirs(out, exist_ok=True)
+    path = os.path.join(out, a.name + "_ground.npz")
+    if os.path.exists(path) and not a.again:         # a new square would slide out from under a lap traced on the old one
+        raise SpecError(f"{path} is there already; use another --name, or --again to fetch it anew")
+    r = grab(a.lat, a.lon, a.size, path)
+    print(f"saved {path}\n{a.size:g} ft square, {r['relief']:.0f} ft from its lowest point to its highest; survey {r['survey']}, "
+          f"heights {r['fine']:.0f} m apart. {CREDIT}")
+    if r["fine"] > SHARP:
+        print("note     too far apart for jumps to show: the hills are real, but lay out the jumps yourself")
+    print(f"picture {r['picture']}")
+    print(f"picture {r['photo']}" if r["photo"] else "note     no aerial photo came back for it")
+
+
+def cmd_jumps(a):
+    t = Track(a.track)
+    if not t.real:
+        raise SpecError("jumps reads real ground, and this track file has no `real`")
+    if t.real.fine > SHARP:
+        raise SpecError(f"its heights are {t.real.fine:.0f} m apart, too far for jumps to show; lay them out yourself")
+    found, points = read_jumps(t), {}
+    for k, f, err in found:
+        points.setdefault(k, []).append(f)
+        size = ", ".join(f"{n} {v:g}" for n, v in f.items() if n not in ("type", "at"))
+        print(f"point {k + 1:3} {t.legs[k].name:22} at {f['at']:6.1f}  {f['type']:9} {size}  (within {err:.1f} ft)")
+    print(f"{len(found)} jumps on a {t.lap():,.0f} ft lap")
+    if a.into:
+        if os.path.exists(a.into) and not os.path.samefile(a.into, a.track):
+            raise SpecError(f"{a.into} is there already")
+        with open(a.track, encoding="utf-8") as f:
+            d = yaml.safe_load(f)
+        for k, p in enumerate(d["line"]):
+            p.pop("features", None)
+            if k in points:
+                p["features"] = points[k]
+        with open(a.into, "w", encoding="utf-8") as f:
+            yaml.safe_dump(d, f, sort_keys=False, default_flow_style=None, width=150, allow_unicode=True)
+        print(f"wrote {a.into}")
 
 
 def cmd_straights(a):
@@ -191,6 +239,16 @@ def main():
         return c
     c = add("straights", cmd_straights, "list every straight, its length and what is on it")
     c.add_argument("--picture", help="for a `line` lap: also draw it from above into this .png")
+    c = add("grab", cmd_grab, "fetch the real ground of a place in the United States, to build a track on", track=False)
+    c.add_argument("lat", type=float, help="latitude of the middle, like 44.3006")
+    c.add_argument("lon", type=float, help="longitude, negative for west, like -92.2625")
+    c.add_argument("--name", required=True, help="what to call it: NAME_ground.npz and its pictures")
+    c.add_argument("--size", type=float, default=2048, help="width of the square in feet, the same as the track's map (default 2048)")
+    c.add_argument("--out", help="folder to save it in (default: the current folder)")
+    c.add_argument("--again", action="store_true", help="fetch it again over the one that is there")
+    c = add("jumps", cmd_jumps, "read the real jumps along a line on real ground", track=False)
+    c.add_argument("track", help="track file (.yaml) with `real` and a `line`")
+    c.add_argument("--into", help="also write the track file with those jumps as its features, replacing any it has (comments are lost)")
     add("build", cmd_build, "write the track folder and a picture, then check it")
     add("check", show_check, "check a built track")
     c = add("install", cmd_install, "copy a built track into MX Simulator")

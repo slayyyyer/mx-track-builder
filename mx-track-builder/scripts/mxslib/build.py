@@ -268,7 +268,8 @@ def build(spec, outdir):
             f.write(text)
     write(MARK, json.dumps({"made_by": "mx-track-builder", "type": t.kind, "borrows_from": t.pack["track"],
                             "credit": t.pack["credit"], "source": os.path.basename(t.file),
-                            **({"reworked_from": t.base.name} if t.base else {})}, indent=1))
+                            **({"reworked_from": t.base.name} if t.base else {}),
+                            **({"real_ground": t.real.survey, "at": t.real.place} if t.real else {})}, indent=1))
     H, D = terrain.build(t)
     t.D = D
     lo, hi = math.floor(H.min()) - 1.0, math.ceil(H.max()) + 1.0

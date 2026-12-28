@@ -200,9 +200,13 @@ class Curve:
         """A quick picture of the lap from above: its width, the points and their numbers, the jumps and the start."""
         from PIL import Image, ImageDraw
         k = 1000 / t.world
-        im = Image.new("RGB", (1000, 1000), (205, 190, 160))
+        if t.real:                                   # over the real ground, to see that the line keeps to the lane
+            from .real import shaded
+            k, im = 1600 / t.world, shaded(t.real.H, t.world)
+        else:
+            im = Image.new("RGB", (1000, 1000), (205, 190, 160))
         d = ImageDraw.Draw(im)
-        for side in np.linspace(-1, 1, 9):
+        for side in (-1, 1) if t.real else np.linspace(-1, 1, 9):
             x, z = self.at(self.s, side * self.hw)
             d.point(list(zip(x * k, z * k)), fill=(120, 90, 60))
         x, z = self.at(self.s)

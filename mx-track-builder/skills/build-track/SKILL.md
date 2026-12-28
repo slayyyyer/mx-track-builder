@@ -1,6 +1,6 @@
 ---
 name: build-track
-description: Use when the user wants a new MX Simulator (MXS, mxsim) track, supercross or outdoor/national, or wants one laid out, extended, dressed, installed or load-tested. Also when a track folder needs terrain.png, timing_gates, statues, decals or tilemap made.
+description: Use when the user wants a new MX Simulator (MXS, mxsim) track, supercross or outdoor/national, or wants one laid out, extended, dressed, installed or load-tested, or wants a real place or real-life track rebuilt from real height (elevation, lidar) data. Also when a track folder needs terrain.png, timing_gates, statues, decals or tilemap made.
 ---
 
 # Build an MX Simulator track
@@ -20,6 +20,8 @@ Claude Code fills in `${CLAUDE_PLUGIN_ROOT}`. In Codex, or wherever it still sho
 | `survey [text] [--limit N]` | Measures installed tracks, most recently ridden first |
 | `measure NAME...` | Lists one installed track's jumps and whoops |
 | `straights T.yaml` | Every straight's (or point's) length, turn and what is on it, before building. For a `line` it also counts hairpins, corners and straight against real tracks and names lanes too close; `--picture P.png` draws it in a second |
+| `grab LAT LON --name NAME [--size FEET]` | Fetches the real ground of a place in the United States: `NAME_ground.npz` for the track file's `real`, a shaded picture and an aerial photo, both ruled in the map's own feet |
+| `jumps T.yaml [--into NEW.yaml]` | Reads the real jumps along a `line` laid on real ground and sharpens them; `--into` writes the track file with them in it |
 | `build T.yaml` | Writes the folder and a picture beside the YAML, then checks it |
 | `check T.yaml` | Checks files, gate order, blocked lanes, slopes, whoops |
 | `install T.yaml` | Copies it into MX Simulator (refuses to replace a track it did not make) |
@@ -40,6 +42,17 @@ Claude Code fills in `${CLAUDE_PLUGIN_ROOT}`. In Codex, or wherever it still sho
 6. **Look at the picture** it names. Check the flow, the start merging into the lap, and that each straight has the obstacle you meant. Then run `preview T.yaml` and look at the two pictures it names: they show the ground and its paint close to how the game draws them. Look closer wherever something could be wrong, with `--view 1250 2400` for 1,250 and 2,400 ft into the lap; `measure` gives each jump's distance. If the jumps hardly show, the track's sun is too high or too soft. Look again with `--low-sun`, and offer the rider a lower sun for the track itself (`lighting` in `references/track-file.md`), since its jumps will be as hard to see in the game. Show the rider the previews before installing.
 7. **Install, verify, load-test** (below).
 8. **Report** lap length, what is on each straight, whose assets it borrows, and that only the rider can judge feel. Ask for one lap of feedback, then use the `tune-track` skill.
+
+## A real place
+
+Real ground at true scale, from the U.S. Geological Survey's free height data. United States only.
+
+1. **Find the place's latitude and longitude** (search the web for it), then run `grab LAT LON --name NAME` in the working folder. Tell the user it asks the USGS for that spot. If the place is off to one side of the picture, grab again with a better middle and `--again`; do it before tracing, since the feet move with it. A place wider than 2,048 ft needs `--size 4096` and `settings: {scale: 1.0}`.
+2. **Read what it says about the survey.** Heights 1 m apart show the jumps. Coarser ones hold only the hills, so lay out the jumps yourself.
+3. **Trace the lap** as a `line` with `real: NAME_ground.npz`, reading points off both pictures: the photo shows which lanes are the lap (dark watered dirt) and where the start is, the shaded one where each lane's middle is. The two can be from different years; the ground is what gets built. Draw it with `straights T.yaml --picture P.png`, which lays the line over the ground, and move points until it keeps within about 8 ft of the middle of the lane all the way round. Look at it close up. A jump is read wrongly where the line runs along its side.
+4. **Run `jumps T.yaml --into NEW.yaml`.** Then `finish` goes on one of the jumps it found. Each says how near it is to the survey.
+5. **Build, check, preview** as for any track. Real lanes can lie closer together than the tool allows: set `settings: {apart: 40}` or what they need. Do not "fix" real jumps because of a speed note, but tell the rider about them.
+6. **Say what it is:** the track as it was when it was surveyed, with lips and whoops sharpened by estimate, on a lap you traced. Name the survey, and any part you left out. Changes the rider asks for go in the YAML as always.
 
 ## Improving a track the rider already has
 

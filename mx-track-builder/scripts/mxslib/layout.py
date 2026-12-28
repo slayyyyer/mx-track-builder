@@ -9,6 +9,7 @@ import yaml
 
 from .art import Art
 from .base import Base
+from .real import Real
 from .shapes import PRESETS, SpecError, expand
 
 PLUGIN = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -161,6 +162,12 @@ class Track:
         self.base = Base(self, d["base"]) if d.get("base") else None
         if self.base and self.kind != "mx":
             raise SpecError("base is for outdoor tracks; a supercross floor is flat")
+        self.real = Real(self, d["real"]) if d.get("real") else None
+        if self.real:
+            if self.kind != "mx" or not d.get("line") or self.base:
+                raise SpecError("real is for outdoor tracks laid out with a `line`, and does not go with base")
+            if "berm180" not in (d.get("settings") or {}):
+                c["berm180"] = 0.0                   # the real berms are in the ground already
         bad = set(self.wear) - {"bumps", "ruts", "soft_inside"}
         if bad or not all(isinstance(v, (int, float)) and 0 <= v <= 3 for v in self.wear.values()) \
                 or not 0 <= self.wear.get("soft_inside", 0) <= 1:

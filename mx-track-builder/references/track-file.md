@@ -13,6 +13,7 @@ All distances are feet, all angles degrees. `x` runs left to right and `z` top t
 | `pack` | Asset profile in `packs/` (default `miami-sx` or `oakhill-mx`). A JSON of that name beside the track file wins |
 | `shapes` | Your own presets: `mytable: {type: jump, height: 6, up: 24, top: 14, down: 20}` |
 | `settings` | Rarely needed overrides: `half` (flat half-width of the lane), `edge`, `scale`, `gate_size` |
+| `real` | mx only, with `line`: real ground saved by `grab`. See below |
 | `base` | mx only: an older track to rebuild, whose ground and scenery the new lap uses. See below |
 
 The map is 715 ft square for sx and 2,048 ft square for mx. Keep the line at least 35 ft (sx) or 40 ft (mx) from its edge.
@@ -84,6 +85,14 @@ A lap that mixes hairpins, sweepers and straights, with its width, banking and h
 | `surface` | As on straights |
 
 `straights` lists each point's length (from the middle of its corner to the next), the degrees it turns, its tightest radius and its widths, then counts hairpins, corners and straight as `compare` would and names any lanes too close; `straights T.yaml --picture P.png` draws the lap, its points and jumps, so a layout can be tried in a second before the full build. Riders leave a hairpin slowly, so keep doubles and triples out of the 150 ft after one; `check` says how fast a rider must hit each jump and roughly how fast they can. Keep the centre lines of two parts of the lap at least the two half-widths plus 20 ft apart. The start's last point must sit on the lap, on a straight part, after a corner rather than in it.
+
+## Outdoor: `real`, a real place
+
+`real: NAME_ground.npz` puts the lap on ground measured from the air, saved beside the track file by `grab`. North is up. The map must be as wide as what was grabbed (2,048 ft unless you changed either).
+
+- **The ground stays as it is,** berms, banks and hills included. Only the jumps along the line are taken off, whether or not `features` puts others in their place, so run `jumps T.yaml --into NEW.yaml` to have them back, sharpened. After that they are ordinary features: change, move or remove any of them. Things lower than 1.2 ft or longer than about 195 ft are left in the ground.
+- **What changes with it:** `berm` is 0 unless a point or `settings: {berm180: 5}` sets it, `rough` is 0.3, and `grade_smoothing` and `camber` do nothing. `lift`, `bank`, `raise`, `hills` and `wear` add to the real ground.
+- **Moving the line** changes which jumps are found, so trace first and read the jumps after.
 
 ## Outdoor: `base`, rebuilding an older track
 

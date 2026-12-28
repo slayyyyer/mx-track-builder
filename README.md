@@ -3,7 +3,7 @@
 A plugin for Claude Code and Codex that makes MX Simulator tracks, supercross and outdoor. Ask for a track, ride it, say what felt wrong, and it gets changed.
 
 - **build-track** lays out a track from one short YAML file of straights, corners and jumps, or of points a flowing outdoor lap rounds, then builds everything the game needs: terrain, dirt, gates, blocks or trees, and a picture from above. A supercross track stands in a stadium, or out in the open with hills round it. It can also rebuild an outdoor track you already have: a new lap on its ground, among its scenery, beside the original.
-  It can also build on the real ground of a place in the United States, at true scale: it fetches the U.S. Geological Survey's height data, you or the assistant trace the lap, and the real jumps along it are read off and sharpened.
+  It can also build on [the real ground of a place in the United States](#real-places), with the real jumps that stand on it.
 - **tune-track** turns feedback like "can't skim the whoops" into the right change.
 - **measure-tracks** reads jumps and whoops off the tracks you already have, and `compare` says how much alike two tracks ride.
 
@@ -15,10 +15,33 @@ Or ask to fly around it: that opens a window with the same view of the track, wh
 
 Sizes come from measuring real tracks, and every build is checked for blocked lanes, missing files, steps in the ground and whoops too steep to skim.
 
+## Real places
+
+Ask for a track at a real place, such as "build Spring Creek in Millville, Minnesota from its real heights". It fetches the U.S. Geological Survey's height data for that spot and builds on it at true scale, in feet.
+
+![Spring Creek twice from above: the surveyed ground in grey, and the track built on it, with the same lanes, hills and jumps](docs/img/real-ground.jpg)
+
+*Left, the ground as surveyed. Right, the track built on it, with dirt, trees and a start added.*
+
+1. It saves the ground, with a shaded picture and an aerial photo of it.
+2. The assistant traces the lap over those pictures, or you do.
+3. It finds the real jumps along the lap, sharpens them and writes them into the track file. From there they are like any others, so "make that table longer" works on them too.
+
+Hills, banks and berms stay as they were measured. On the Spring Creek above, the middle of the lane is typically within half a foot of the survey, and 3.2 ft off at the worst spot.
+
+What to know first:
+
+- **United States only.** Jumps show only where the survey has heights about 1 m apart; `grab` says whether they are. Elsewhere the hills are real, and the jumps are laid out by hand.
+- **It is the track as it was when it was surveyed**, which can be years ago.
+- **Lips are an estimate.** Heights 1 m apart blur a sharp edge, so how sharp it was is worked out, not measured.
+- **The lap is traced, not known.** Check that it goes the way the real one does.
+- **Trees, banners and dirt are the plugin's own scenery**, not the place's.
+
 ## Needs
 
 - Windows with MX Simulator
 - Python 3 with `numpy`, `scipy`, `pillow` and `PyYAML`: `py -3 -m pip install numpy scipy pillow PyYAML`
+- For a real place, an internet connection while its ground is fetched. No account or key.
 
 The stadium, blocks, gates, trees, dirt and sky its tracks use come with it, and every build copies what it uses into the track, so neither you nor anyone riding yours needs another track installed. You can [use the scenery of a track you have](mx-track-builder/references/packs.md) instead.
 
@@ -56,10 +79,16 @@ python scripts/mxs.py install examples/outdoor.yaml --out .
 python scripts/mxs.py loadtest examples/outdoor.yaml
 ```
 
-For a real place, `grab` its ground by latitude and longitude, trace the lap in a track file, then have its jumps read:
+For a real place, `grab` its ground by latitude and longitude:
 
 ```
 python scripts/mxs.py grab 44.30062 -92.26254 --name SpringCreek
+```
+
+Trace the lap in a track file beside it, as a `line` with `real: SpringCreek_ground.npz` ([how](mx-track-builder/references/track-file.md#outdoor-real-a-real-place)). Draw it over the ground to see that it keeps to the lane, then have its jumps read into a new file, which builds like any other:
+
+```
+python scripts/mxs.py straights MyTrack.yaml --picture lap.png
 python scripts/mxs.py jumps MyTrack.yaml --into MyTrack2.yaml
 ```
 

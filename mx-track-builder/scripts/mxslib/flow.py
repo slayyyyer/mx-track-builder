@@ -5,6 +5,7 @@ import copy
 import math
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from .shapes import SpecError, expand, smooth
 
@@ -268,6 +269,17 @@ class Piece:
 
     def dir(self, s=0.0):
         return self.c.dir(self.s0 + np.asarray(s, float))
+
+    def coords(self, x, z, near=60.0):
+        """Feet along the piece and to the side of map points; those over `near` ft from it only count as far off."""
+        x, z = np.asarray(x, float), np.asarray(z, float)
+        q = np.arange(-20.0, self.L + 20.0, 2.0)
+        far, k = cKDTree(np.c_[self.at(q)]).query(np.c_[x.ravel(), z.ravel()], distance_upper_bound=near)
+        on = np.isfinite(far)
+        s, l = np.full(x.size, -1e6), np.full(x.size, 1e6)
+        g, l[on] = self.c.project(x.ravel()[on], z.ravel()[on], self.s0 + q[k[on]])
+        s[on] = (g - self.s0 + self.c.lap / 2) % self.c.lap - self.c.lap / 2
+        return s.reshape(x.shape), l.reshape(x.shape)
 
     def turning(self):
         """Degrees turned from this point to the next (positive toward the side `side` counts up), and the tightest radius."""

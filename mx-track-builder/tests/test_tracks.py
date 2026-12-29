@@ -613,6 +613,23 @@ class Flowing(Base):
         self.assertAlmostEqual(near[0], 44, delta=2)
         self.assertAlmostEqual(near[1], 58, delta=1)
 
+    def test_sand_lies_on_its_own_stretch_of_a_flowing_lap(self):
+        d = load("flow")
+        plain = Track(self.spec(d))
+        k = max(range(len(plain.legs)), key=lambda i: plain.legs[i].L)
+        d["line"][k]["surface"] = "sand"
+        t = Track(self.spec(d))
+        base = dress.tilemap(plain)
+        t.pack["tiles"] = {**t.pack["tiles"], "surfaces": {"sand": [7, 8, 9]}}
+        T, leg = dress.tilemap(t), t.legs[k]
+        at = lambda s, side=0: int(T[tuple(int(v / (2 * t.scale)) for v in leg.at(s, side)[::-1])])
+        for side in (-10, 0, 10):
+            self.assertEqual({at(s, side) for s in np.arange(15, leg.L - 17, 2)}, {7})
+        self.assertEqual((at(9), at(leg.L - 11)), (8, 9))
+        changed = np.argwhere(T != base) + .5
+        s, l = leg.coords(changed[:, 1] * 2 * t.scale, changed[:, 0] * 2 * t.scale)
+        self.assertTrue(s.min() >= 5.9 and s.max() <= leg.L - 7.9 and np.abs(l).max() <= t.half + 2.5)
+
 
 class Rework(Base):
     """A new lap on the ground and among the scenery of an older track."""

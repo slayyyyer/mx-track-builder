@@ -31,6 +31,8 @@ pub struct Model {
 pub struct Prop {
     pub at: Vec3,
     pub turn: f32,
+    pub side: Vec3, // which ways its own right and up point
+    pub up: Vec3,
     pub model: usize,
     pub pic: usize,
 }
@@ -54,6 +56,24 @@ pub struct Props {
     pub pics: Vec<Pic>,
     pub repeat: Vec<bool>, // which pictures go on past their edges
     pub lost: Vec<(String, usize)>,
+}
+
+impl Prop {
+    /// Stands it on the ground, leaned with it as the game does: by how much it rises over the next foot east and south.
+    /// Its right stays over the way it would point on level ground.
+    pub fn stand(&mut self, ground: impl Fn(f32, f32) -> f32) {
+        let Vec3 { x, z, .. } = self.at;
+        let here = ground(x, z);
+        let (sin, cos) = self.turn.sin_cos();
+        self.up = Vec3::new(here - ground(x + 1.0, z), 1.0, here - ground(x, z + 1.0)).normalize();
+        self.side = self.up.cross(Vec3::new(cos, 0.0, -sin).cross(self.up).normalize());
+        self.at.y += here; // heights are given from the ground, straight up
+    }
+}
+
+/// Whether a picture goes on past its edges, by the name the prop gives it. Else its edge does.
+fn repeats(name: &str) -> bool {
+    name.rsplit_once('.').map_or(name, |n| n.0).ends_with("-repeat")
 }
 
 type Mesh = (Vec<Corner>, Vec<u32>);
@@ -128,7 +148,7 @@ impl Props {
         let row = re(&format!(r"{spot}@(\S+)[^\S\n]+(?:@(\S+)|null)"));
         for c in row.captures_iter(statues).chain(row.captures_iter(gates)) {
             let Some([x, y, z, turn]) = numbers(&c) else { continue };
-            out.props.push(Prop { at: Vec3::new(x, y, z), turn, model: models.of(&c[5]) + 1, pic: pics.of(c.get(6).map_or("null", |m| m.as_str())) });
+            out.props.push(Prop { at: Vec3::new(x, y, z), turn, side: Vec3::X, up: Vec3::Y, model: models.of(&c[5]) + 1, pic: pics.of(c.get(6).map_or("null", |m| m.as_str())) });
         }
         for c in re(&format!(r"{spot}(\S+)[^\S\n]+(?:#([0-9a-fA-F]{{6}})\w*#)?@(\S+)")).captures_iter(boards) {
             let (Some([x, y, z, high]), Ok(wider)) = (numbers(&c), c[5].parse::<f32>()) else { continue };
@@ -146,7 +166,7 @@ impl Props {
             }).collect::<Vec<Option<Vec<(f32, Mesh)>>>>(),
             || {
                 let files: Vec<String> = pics.0.iter().map(|n| still(f, n)).collect();
-                let repeat = files.iter().map(|n| n.to_lowercase().contains("repeat")).collect();
+                let repeat = pics.0.iter().map(|n| repeats(n)).collect();
                 (pictures(f, &files, |_, w, h| w.max(h).div_ceil(SIDE).next_power_of_two(), PIXELS), repeat)
             });
         let mut seen: (Vec<Option<Pic>>, Vec<bool>) = seen;

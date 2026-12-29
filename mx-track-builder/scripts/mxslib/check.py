@@ -7,12 +7,15 @@ import numpy as np
 
 from .layout import Track, dist_to, game_dir
 from .measure import Installed, whoop_face
+from .props import PROP, model, numbers, slope
+from .saf import source_dir
 from .terrain import sample
 
 # Measured on installed tracks (61 supercross whoop sets, 3,635 outdoor jumps); see references/sizes.md.
 WHOOP_FACE = {"sx": (13, 18, 25), "mx": (6, 17, 25)}        # easiest, skims, steepest seen
 TAKEOFF_MAX = {"sx": 42, "mx": 36}
 BLEND = {"sx": 10, "mx": 15}                                # how far a run-out may run into the next jump
+WIDE, LEVEL = 60, 2                                         # feet across, degrees: a prop this wide shows a lean
 ROOM = {"sx": (8, 25), "mx": (30, 60)}                      # flat before a corner: minimum after a jump, after whoops
 
 
@@ -30,6 +33,7 @@ def check(spec, outdir):
     H = b.heights()
     layout(t, b, bad, note)
     props(t, out, bad)
+    note += leaning(out, H, t.scale)
     paint(t, note)
     joins(t, H, bad)
     ride(t, H, bad, note)
@@ -39,7 +43,6 @@ def check(spec, outdir):
 
 
 def files(t, out, bad):
-    from .saf import source_dir
     miss = set()
     for f in ("statues", "decals", "billboards", "timing_gates", "lighting", "tileinfo"):
         with open(os.path.join(out, f), encoding="latin-1") as h:
@@ -146,6 +149,34 @@ def props(t, out, bad):
                 hit.setdefault(os.path.basename(m[4]), []).append((x, z))
     for k, v in hit.items():
         bad.append(f"{len(v)} x {k} standing in the riding line, first at ({v[0][0]:.0f}, {v[0][1]:.0f})")
+
+
+def leaning(out, H, scale):
+    """Notes on wide props whose spot is not level: the game leans every statue with the ground right there."""
+    with open(os.path.join(out, "statues"), encoding="latin-1") as f:
+        rows = [(m[5], numbers(m.groups()[:4])) for m in PROP.finditer(f.read())]
+    spots = {}
+    for ref, at in rows:
+        if not at or "/" not in ref:
+            continue
+        lean = math.degrees(math.atan(math.hypot(*map(float, slope(H, scale, at[0], at[2])))))
+        if lean > LEVEL:
+            spots.setdefault(ref, []).append((lean, at[0], at[2]))
+    said = []
+    for ref, there in spots.items():
+        track, rest = ref.split("/", 1)
+        got = model(os.path.join(out if track.lower() == os.path.basename(out).lower() else source_dir(track), rest))
+        if not got or not len(got[0]):
+            continue
+        wide = float(np.ptp(got[0][:, (0, 2)], axis=0).max())
+        if wide > WIDE:
+            lean, x, z = max(there)
+            said.append((wide * math.sin(math.radians(lean)), f"{len(there)} x {os.path.basename(ref)}, {wide:.0f} ft wide", lean, x, z))
+    said.sort(reverse=True)
+    notes = [f"{what}, on ground that is not level: the game leans it {lean:.0f} deg at ({x:.0f}, {z:.0f}), one side {rise:.0f} ft "
+             "higher than the other; fine for a truck parked there, but a building needs a level spot, with its model shifted to "
+             "where it belongs" for rise, what, lean, x, z in said[:3]]
+    return notes + [f"{len(said) - 3} more wide props lean like that"] * (len(said) > 3)
 
 
 def joins(t, H, bad):

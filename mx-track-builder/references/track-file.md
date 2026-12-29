@@ -185,6 +185,8 @@ art:
 ```
 
 - **Models** are text: `JM1`, a line of five numbers (`0 0 0 0 0`), a line with the vertex and triangle counts, then one `x y z nx ny nz u v` line per vertex and one index per line, three per triangle. Feet, y up, +z forward. Give glowing parts normals that point straight up so they stay bright. The outdoor finish prop is laid out along z instead of x.
+- **The game leans every prop** with the ground right where its own zero stands, by the rise over the next foot east and south, and previews show it. Stand a building, arch or stadium on a level spot, and shift its model to where it belongs if there is none; `check` notes props over 60 ft wide on more than 2 degrees. Billboards stay upright.
+- **A picture tiles** past its edges only when its name ends in `-repeat`, in small letters with a hyphen (`crowd-repeat.png`). Any other name smears its edge.
 - **Riders pass through** your own models, so keep them off the racing line unless they span it. A skin can bring a `shape`, a `.shp` file of what riders hit: the number of balls, then `x y z radius 1 300 20` for each, in the model's own feet.
 - **Sky pictures** are cube faces: n, e, s, w read left to right as you turn clockwise, and the foot of `u` points north.
 - **Jumps that are hard to see need a lower sun,** about 15 to 25 deg up and along the lanes rather than across them, so that each face is lit or in shade (`preview --low-sun` shows the effect). Leave the crests unpainted: the rider had bands on them taken off again.

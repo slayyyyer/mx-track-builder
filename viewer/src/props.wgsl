@@ -21,12 +21,10 @@ struct Prop {
 };
 
 @vertex fn prop_v(@location(0) p: vec3f, @location(1) out: vec3f, @location(2) uv: vec2f,
-                  @location(3) at: vec3f, @location(4) turn: f32, @location(5) size: vec2f, @location(6) tint: vec4f) -> Prop {
-    let c = cos(turn);
-    let n = sin(turn);
-    let q = vec3f(p.xy * size, p.z);
-    let w = at + vec3f(q.x * c + q.z * n, q.y, q.z * c - q.x * n);
-    let o = vec3f(out.x * c + out.z * n, out.y, out.z * c - out.x * n);
+                  @location(3) at: vec3f, @location(4) side: vec3f, @location(5) up: vec3f, @location(6) size: vec2f, @location(7) tint: vec4f) -> Prop {
+    let ways = mat3x3f(side, up, cross(side, up));
+    let w = at + ways * vec3f(p.xy * size, p.z);
+    let o = ways * out;
     let lit = max(dot(o, s.way.xyz), 0.0) / max(length(o), 1e-6);
     return Prop(s.view * vec4f(w, 1.0), uv, tint.rgb * (s.shade.rgb + s.sun.rgb * lit));
 }

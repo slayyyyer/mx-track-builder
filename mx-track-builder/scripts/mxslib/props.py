@@ -1,5 +1,6 @@
 """The models and flat pictures that stand on a track, drawn into a preview: its `statues`, `billboards` and the gates
-in `timing_gates`. The viewer's `props.rs` does the same, so change both together."""
+in `timing_gates`. The viewer's `props.rs` does the same, so change both together. How props lean and which pictures
+repeat was measured in photographs of the game, to a fifth of a degree."""
 import collections
 import math
 import os
@@ -56,9 +57,43 @@ def model(path):
         return None
 
 
+def floor(H, scale, x, z):
+    """How high the ground is as the game has it: each cell in two triangles, cut corner to corner, every other one the
+    other way."""
+    n = len(H)
+    row, col = (np.clip(np.asarray(q, float) / scale, 0, n - 1.01) for q in (z, x))
+    i, j = row.astype(np.int64), col.astype(np.int64)
+    v, u = row - i, col - j
+    a, b, c, d = H[i, j], H[i, j + 1], H[i + 1, j], H[i + 1, j + 1]
+    even = np.where(u >= v, a + (b - a) * u + (d - b) * v, a + (d - c) * u + (c - a) * v)
+    odd = np.where(u + v <= 1, a + (b - a) * u + (c - a) * v, d + (c - d) * (1 - u) + (b - d) * (1 - v))
+    return np.where((i + j) % 2 == 0, even, odd)
+
+
+def slope(H, scale, x, z):
+    """How much the ground rises to the east and to the south, feet per foot, where the game leans a statue with it."""
+    here = floor(H, scale, x, z)
+    return floor(H, scale, x + 1, z) - here, floor(H, scale, x, z + 1) - here
+
+
+def stood(turn, east=0, south=0):
+    """Which ways a prop's own right, up and front point, as the columns of a matrix for each: turned, then leaned with
+    ground that rises so much. Its right stays over the way it would point on level ground."""
+    c, n, o = np.cos(turn), np.sin(turn), np.zeros(len(turn))
+    up = np.stack([o - east, o + 1, o - south], 1)
+    up /= np.linalg.norm(up, axis=1)[:, None]
+    front = np.cross(np.stack([c, o, -n], 1), up)
+    front /= np.linalg.norm(front, axis=1)[:, None]
+    return np.stack([np.cross(up, front), up, front], 2)
+
+
+def repeats(name):
+    """Whether a picture goes on past its edges, by the name the prop gives it. Else its edge does."""
+    return (name or "").rsplit(".", 1)[0].endswith("-repeat")
+
+
 class Props:
     def __init__(self, scene):
-        from .preview import at
         self.scene, self.models, self.pics, self.sizes, self.lost = scene, {None: [(0, *FLAT)]}, {}, {}, collections.Counter()
         self.shapes = {}
         P = []
@@ -66,14 +101,16 @@ class Props:
             for m in PROP.finditer(text):
                 v = numbers(m.groups()[:4])
                 if v and self.there(m[5], m[6]):
-                    P.append((*v, 1, 1, 0xffffff, m[5], self.still(m[6])))
+                    P.append((*v, 1, 1, 0xffffff, m[5], self.still(m[6]), repeats(m[6])))
         for m in BOARD.finditer(scene.read("billboards")):
             v = numbers(m.groups()[:5])
             if v and v[3] > 0 and v[4] > 0 and self.there(None, m[7]):
-                P.append((*v[:3], 0, v[3] * v[4], v[3], int(m[6] or "ffffff", 16), None, self.still(m[7])))
+                P.append((*v[:3], 0, v[3] * v[4], v[3], int(m[6] or "ffffff", 16), None, self.still(m[7]), repeats(m[7])))
         self.what = [p[7:] for p in P]
         self.P = np.array([p[:7] for p in P], float).reshape(-1, 7)
-        self.P[:, 1] += at(scene.H, self.P[:, 2] / scene.scale, self.P[:, 0] / scene.scale)    # heights are given from the ground
+        x, z = self.P[:, 0], self.P[:, 2]
+        self.P[:, 1] += floor(scene.H, scene.scale, x, z)       # heights are given from the ground, straight up
+        self.ways = stood(self.P[:, 3], *slope(scene.H, scene.scale, x, z))
 
     # ---------------------------------------------------------------- files
     def there(self, name, pic):
@@ -153,7 +190,7 @@ class Props:
         groups = collections.defaultdict(list)
         for i, w in enumerate(self.what):
             groups[w].append(i)
-        for (name, pic), rows in groups.items():
+        for (name, pic, again), rows in groups.items():
             if not axes and name is None:
                 continue                             # flat pictures stand on edge from above
             levels, P = self.models[name], self.P[rows]
@@ -161,11 +198,10 @@ class Props:
             if not len(V):
                 continue
             lo, hi = V[:, :3].min(0), V[:, :3].max(0)
-            turn = P[:, 3] if name else np.full(len(P), face)
-            c, n = np.cos(turn), np.sin(turn)
+            R = self.ways[rows] if name else stood(np.full(len(P), face))      # billboards stand straight on any ground
             wide, high = P[:, 4], P[:, 5]
             m, reach = (lo + hi) / 2, np.linalg.norm((hi - lo) * np.c_[wide, high, np.ones(len(P))], axis=1) / 2
-            mid = P[:, :3] + np.c_[m[0] * wide * c + m[2] * n, m[1] * high, m[2] * c - m[0] * wide * n]
+            mid = P[:, :3] + np.einsum("nij,nj->ni", R, np.c_[m[0] * wide, m[1] * high, np.full(len(P), m[2])])
             big = name and max(hi[0] - lo[0], hi[2] - lo[2]) > BIG
             if axes:
                 v = mid - eye
@@ -183,11 +219,10 @@ class Props:
                 V, F = levels[j][1:]
                 if not len(F):
                     continue
-                c_, n_, w_, h_ = (q[on, None] for q in (c, n, wide, high))
-                x, y, z = V[:, 0] * w_, V[:, 1] * h_, V[:, 2]
-                x, y, z = P[on, 0:1] + x * c_ + z * n_, P[on, 1:2] + y, P[on, 2:3] + z * c_ - x * n_
-                a, b, d = V[:, 3], V[:, 4], V[:, 5]
-                lit = np.clip((a * c_ + d * n_) * way[0] + b * way[1] + (d * c_ - a * n_) * way[2], 0, None) / np.maximum(np.linalg.norm(V[:, 3:6], axis=1), 1e-6)
+                Q = R[on]
+                x, y, z = V[:, 0] * wide[on, None], V[:, 1] * high[on, None], V[:, 2]
+                x, y, z = (P[on, i, None] + x * Q[:, i, 0, None] + y * Q[:, i, 1, None] + z * Q[:, i, 2, None] for i in range(3))
+                lit = np.clip(way @ Q @ V[:, 3:6].T, 0, None) / np.maximum(np.linalg.norm(V[:, 3:6], axis=1), 1e-6)
                 if axes:
                     x, y, z = x - eye[0], y - eye[1], z - eye[2]
                     x, y, z = (x * q[0] + y * q[1] + z * q[2] for q in (right, up, ahead))
@@ -203,7 +238,7 @@ class Props:
                 if axes and T[..., 2].min() < NEAR:
                     T = clip(T)
                 out.append(T)
-                pics.append((pic, len(T)))
+                pics.append(((pic, again), len(T)))
         return (np.concatenate(out), pics) if out else None
 
     def draw(self, img, deep, eye, axes=None, fov=None):
@@ -229,7 +264,7 @@ class Props:
         keep = (area < -1e-6) & (x1 > x0) & (y1 > y0)     # seen from behind, or between pixels: not drawn
         # how many of its picture's pixels fall on one of ours, and so which copy of it to take
         which = np.repeat(np.arange(len(pics)), [n for _, n in pics])
-        size = np.array([self.size(p) or (1, 1) if p else (1, 1) for p, _ in pics])
+        size = np.array([self.size(p) or (1, 1) if p else (1, 1) for (p, _), _ in pics])
         u, v = T[..., 3], T[..., 4]
         cover = np.abs((u[:, 1] - u[:, 0]) * (v[:, 2] - v[:, 0]) - (u[:, 2] - u[:, 0]) * (v[:, 1] - v[:, 0])) * size[which].prod(1)
         least = np.ceil(np.log2(np.maximum(size.max(1) / SIDE, 1)))[which]
@@ -243,10 +278,10 @@ class Props:
             ident[rows] = q
         code = ident[which] * 8 + level
         for q in np.unique(code[keep]):
-            name = list(names)[q // 8]
+            name, again = list(names)[q // 8]
             a = self.picture(name, int(q % 8))
             number[code == q] = len(dims)
-            dims.append((first, a.shape[1], a.shape[0], "repeat" in (name or "").lower()))
+            dims.append((first, a.shape[1], a.shape[0], again))
             flat.append(a.reshape(-1, 4))
             first += a.shape[0] * a.shape[1]
         if not dims:

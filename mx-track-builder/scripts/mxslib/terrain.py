@@ -3,7 +3,7 @@ import math
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter, gaussian_filter1d, maximum_filter1d
+from scipy.ndimage import distance_transform_edt, gaussian_filter, gaussian_filter1d, maximum_filter1d
 
 from .shapes import SpecError, profile, smooth
 
@@ -313,7 +313,15 @@ def outdoor_ground(t):
     if t.real:
         lap = np.arange(len(bed))
         own = B - real_jumps(t) + np.interp(S, lap, lift) + tilt
-        L = own * (1 - flat) + lap_h * flat          # level from side to side where the start runs in
+        level = lap_h.copy()                         # where the start runs between two parts of the lap, the nearer one's
+        near = D[w] < 1e5                            # height changes all at once halfway: ease over to the start's own there
+        cut = np.zeros(near.shape, bool)
+        cut[1:] |= (np.abs(np.diff(lap_h[w], axis=0)) > .2) & near[1:] & near[:-1]
+        cut[:, 1:] |= (np.abs(np.diff(lap_h[w], axis=1)) > .2) & near[:, 1:] & near[:, :-1]
+        if cut.any():
+            k = smooth(distance_transform_edt(~cut) * t.scale / 14)
+            level[w] = level[w] * k + G[w] * (1 - k)
+        L = own * (1 - flat) + level * flat          # level from side to side where the start runs in
     elif c:
         L = extend(t, L, D)
     wl = 1 - smooth((D - (t.edge + 2)) / 42)

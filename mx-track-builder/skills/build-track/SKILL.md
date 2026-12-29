@@ -23,7 +23,7 @@ Claude Code fills in `${CLAUDE_PLUGIN_ROOT}`. In Codex, or wherever it still sho
 | `grab LAT LON --name NAME [--size FEET]` | Fetches the real ground of a place in the United States: `NAME_ground.npz` for the track file's `real`, a shaded picture and an aerial photo, both ruled in the map's own feet |
 | `jumps T.yaml [--into NEW.yaml]` | Reads the real jumps along a `line` laid on real ground and sharpens them; `--into` writes the track file with them in it |
 | `build T.yaml` | Writes the folder and a picture beside the YAML, then checks it |
-| `check T.yaml` | Checks files, gate order, blocked lanes, slopes, whoops |
+| `check T.yaml` | Checks files, gate order, blocked lanes, slopes, whoops, wide props that would lean |
 | `install T.yaml` | Copies it into MX Simulator (refuses to replace a track it did not make) |
 | `verify T.yaml` | Confirms the installed copy matches the build |
 | `loadtest T.yaml` | Opens the track until it has loaded (up to 2 minutes), reads the game's log, closes it |

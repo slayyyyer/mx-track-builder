@@ -72,7 +72,8 @@ struct Laid {
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Stood {
     at: [f32; 3],
-    turn: f32,
+    side: [f32; 3], // which ways its own right and up point
+    up: [f32; 3],
     size: [f32; 2], // times the model's own: across and up
     tint: [u8; 4],
 }
@@ -194,8 +195,8 @@ impl Renderer {
 
         let corner = VertexBufferLayout { array_stride: 32, step_mode: VertexStepMode::Vertex,
             attributes: &vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2] };
-        let stood = VertexBufferLayout { array_stride: 28, step_mode: VertexStepMode::Instance,
-            attributes: &vertex_attr_array![3 => Float32x3, 4 => Float32, 5 => Float32x2, 6 => Unorm8x4] };
+        let stood = VertexBufferLayout { array_stride: 48, step_mode: VertexStepMode::Instance,
+            attributes: &vertex_attr_array![3 => Float32x3, 4 => Float32x3, 5 => Float32x3, 6 => Float32x2, 7 => Unorm8x4] };
         let [solid, soft] = [("solid_f", true), ("soft_f", false)].map(|(f, hides)| make(&stand, "prop_v", f, &[&scene, &picture], format,
             &[corner.clone(), stood.clone()], list, Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING), Some((hides, CompareFunction::Greater, Some(Face::Back))), samples));
 
@@ -530,19 +531,18 @@ impl Renderer {
             if m.big && (away || eye.y > p.at.y + m.top) {
                 continue; // a stadium's roof and walls, seen from outside, would hide the track
             }
-            let (sin, cos) = p.turn.sin_cos();
-            let mid = p.at + Vec3::new(m.middle.x * cos + m.middle.z * sin, m.middle.y, m.middle.z * cos - m.middle.x * sin);
+            let mid = p.at + p.side * m.middle.x + p.up * m.middle.y + p.side.cross(p.up) * m.middle.z;
             if let Some(off) = far(mid, m.reach) {
                 // from above, everything is as far away as its pixels are small
                 let off = if c.is_some() { off } else { px * 1024.0 };
                 let level = m.levels.iter().rposition(|l| l.0 <= off).unwrap_or(0);
-                some.push((p.pic, p.model, level, Stood { at: p.at.into(), turn: p.turn, size: [1.0; 2], tint: [255; 4] }));
+                some.push((p.pic, p.model, level, Stood { at: p.at.into(), side: p.side.into(), up: p.up.into(), size: [1.0; 2], tint: [255; 4] }));
             }
         }
-        let turn = (-ahead.x).atan2(-ahead.z);
+        let (sin, cos) = (-ahead.x).atan2(-ahead.z).sin_cos(); // billboards stand straight on any ground
         for b in all.boards.iter().filter(|_| c.is_some()) {
             if far(b.at + Vec3::Y * b.high / 2.0, b.wide.hypot(b.high) / 2.0).is_some() {
-                some.push((b.pic, 0, 0, Stood { at: b.at.into(), turn, size: [b.wide, b.high], tint: b.tint }));
+                some.push((b.pic, 0, 0, Stood { at: b.at.into(), side: [cos, 0.0, -sin], up: [0.0, 1.0, 0.0], size: [b.wide, b.high], tint: b.tint }));
             }
         }
         if some.is_empty() {

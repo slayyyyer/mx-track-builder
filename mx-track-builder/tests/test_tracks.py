@@ -864,6 +864,19 @@ class MadeUp(Base):
                 h.write(t.replace("] 0\n", f"] 0 {gate}\n", 1))
         return f
 
+    def panels(self, f, names):
+        """Panels in a row, 12 ft apart from x = 28 on, whose picture should be on each three times across and up."""
+        name = os.path.basename(f)
+        with open(os.path.join(f, "panel.jm"), "w") as h:
+            h.write("JM1\n50 1 1 1 1\n4 2\n-5 0 0 0 0 1 0 0\n5 0 0 0 0 1 3 0\n5 9 0 0 0 1 3 3\n-5 9 0 0 0 1 0 3\n0\n1\n2\n0\n2\n3\n")
+        for i, n in enumerate(names):
+            if n.endswith(".seq"):                   # animated: its pictures have a name of their own
+                n, pic = f"frame{i}.png", n
+                with open(os.path.join(f, pic), "w") as h:
+                    h.write(f"ANIM1 1 2 1 1\n0\nPNG @{name}/{n}\n")
+            shutil.copyfile(os.path.join(f, "four.png"), os.path.join(f, n))
+        return [f"[{28 + 12 * i} 0 64] 0 @{name}/panel.jm @{name}/{n} null" for i, n in enumerate(names)]
+
 
 class Preview(MadeUp):
     def scene(self, *a, **k):
@@ -1045,6 +1058,86 @@ class Preview(MadeUp):
         got = self.quarters(self.stand(hill, ["[64 1 64] 0 @High/sign.jm @High/four.png null"]), (64, 26, 104))
         self.assertLessEqual(np.abs(np.subtract(got, four)).max(), 4)
 
+    def test_a_statue_leans_with_the_ground_as_in_the_game(self):
+        # where the middle of each coloured cube was in photographs of the game, on slopes of 35, 33 and 34 degrees
+        from mxslib.preview import Scene
+        cubes = {(255, 0, 0): (8, 4, 0), (0, 255, 255): (-8, 4, 0), (0, 0, 255): (0, 4, 8), (255, 255, 0): (0, 4, -8), (0, 255, 0): (0, 16, 0), (255, 0, 255): (0, 4, 0)}
+        photos = ((.5, .5, .7, 10, [(.5676, .4426), (.3639, .6469), (.5482, .5135), (.4119, .5574), (.3876, .2083), (.4727, .5382)]),
+                  (-.5, .4, 2.0, 0, [(.4674, .4472), (.6020, .6548), (.6222, .5875), (.4179, .4857), (.6174, .2130), (.5278, .5411)]),
+                  (.3, -.6, -2.5, 0, [(.3715, .7608), (.5913, .4484), (.3973, .4148), (.5669, .7909), (.4145, .4481), (.4829, .6047)]))
+        X, Z = np.meshgrid(np.arange(129.0) - 64, np.arange(129.0) - 64)
+        for n, (gx, gz, turn, lift, seen) in enumerate(photos):
+            f = self.track(heights=100 + gx * X + gz * Z, high=200, name=f"L{n}", tiles=f"texture @L{n}/dirt.png\n")
+            V, F, corners = [], [], np.array([(-1, -1), (1, -1), (1, 1), (-1, 1)])
+            for i, mid in enumerate(cubes.values()):
+                for ax in range(3):
+                    for side in (1, -1):
+                        q = np.insert(corners[::side], ax, side, 1) if ax != 1 else np.insert(corners[::-side], 1, side, 1)
+                        F += [[len(V) + k for k in t] for t in ((0, 1, 2), (0, 2, 3))]
+                        V += [(*(mid + .8 * c), 0, 1, 0, (i + .5) / 6, .5) for c in q]
+            with open(os.path.join(f, "cubes.jm"), "w") as h:
+                h.write(f"JM1\n0 0 0 0 0\n{len(V)} {len(F)}\n" + "\n".join(" ".join(map(str, v)) for v in V + F) + "\n")
+            Image.fromarray(np.repeat(np.uint8([list(cubes)]), 8, 1).repeat(8, 0)).save(os.path.join(f, "cubes.png"))
+            with open(os.path.join(f, "statues"), "w") as h:
+                h.write(f"[64 {lift} 64] {turn} @L{n}/cubes.jm @L{n}/cubes.png null\n")
+            wide = 2 * np.degrees(np.arctan(np.tan(np.radians(20)) * 4 / 3))
+            im = Scene(f).look((64, 140 + lift, 112), 0, np.degrees(np.arctan2(34, 48)), wide, size=(960, 540))
+            for c, there in zip(cubes, seen):
+                with self.subTest(slope=(gx, gz), cube=c):
+                    self.assertLess(np.abs(np.subtract(self.spot(im, c) or (9, 9), there)).max(), .003)
+
+    def test_the_ground_a_statue_leans_with_is_the_next_foot_of_it(self):
+        # measured in the game beside one height of a 2 ft grid that stands 2 ft up
+        from mxslib.props import slope
+        H = np.zeros((9, 9))
+        H[4, 4] = 2
+        for x, z, way in ((.5, .5, (-1, -1)), (1.5, 1.5, (-.5, -.5)), (.5, 1.5, (0, -.5)), (1.5, .5, (-.5, 0)), (-.5, .5, (0, -1))):
+            with self.subTest(x=x, z=z):
+                np.testing.assert_allclose(np.ravel(slope(H, 2, np.array([8 + x]), np.array([8 + z]))), way, atol=1e-6)
+
+    def test_a_wide_prop_that_leans_is_worth_a_look(self):
+        from mxslib.check import leaning
+        X = np.meshgrid(np.arange(129.0), np.arange(129.0))[0]
+        f = self.stand(self.track(heights=np.clip(X - 64, 0, None) * .2, high=60))
+        for name, wide in (("stand.jm", 100), ("tent.jm", 40)):
+            with open(os.path.join(f, "sign.jm")) as h, open(os.path.join(f, name), "w") as g:
+                g.write(re.sub(r"^(-?)10 ", rf"\g<1>{wide // 2} ", h.read(), flags=re.M))
+        def notes(*rows):
+            with open(os.path.join(f, "statues"), "w") as h:
+                h.write("".join(f"[{x} 0 64] 0 @T/{m} @T/four.png null\n" for x, m in rows))
+            return leaning(f, measure.Installed(f).heights(), 1.0)
+        self.assertEqual(notes((20, "stand.jm"), (100, "tent.jm"), (100, "gone.jm")), [])   # level, narrow, not there
+        note, = notes((20, "stand.jm"), (90, "stand.jm"), (100, "stand.jm"))
+        for said in ("2 x stand.jm", "100 ft wide", "11 deg", "20 ft higher", "(100, 64)"):
+            self.assertIn(said, note)
+        for i in range(5):                           # a stadium in pieces: the widest three, then how many more
+            with open(os.path.join(f, "sign.jm")) as h, open(os.path.join(f, f"part{i}.jm"), "w") as g:
+                g.write(re.sub(r"^(-?)10 ", rf"\g<1>{100 + 10 * i} ", h.read(), flags=re.M))
+        said = notes(*((90, f"part{i}.jm") for i in range(5)))
+        self.assertEqual([re.search(r"part\d", n)[0] for n in said[:3]], ["part4", "part3", "part2"])
+        self.assertRegex(said[3], "^2 more")
+        self.assertEqual(len(said), 4)
+
+    def test_a_billboard_stands_straight_on_a_slope(self):
+        X = np.meshgrid(np.arange(129.0), np.arange(129.0))[0]
+        f = self.stand(self.track(heights=.5 * X, high=100), billboards=["[64 0 64] 10 2 @T/four.png"])
+        red, green, blue, _ = self.quarters(f, (64, 37, 104))      # the hill hides the fourth
+        self.assertLessEqual(np.abs(np.subtract((red, green, blue), (self.RED, self.GREEN, self.BLUE))).max(), 4)
+
+    def test_a_picture_repeats_only_when_the_prop_names_it_so(self):
+        # as photographed in the game: small letters, a hyphen, at the end, and an animated one by its own name
+        from mxslib.preview import Scene
+        f = self.stand(self.track())
+        names = {"a-repeat.png": True, "b_repeat.png": False, "c-Repeat.png": False, "d-repeat-2.png": False, "e-repeat.seq": True, "f.seq": False}
+        self.stand(f, self.panels(f, names))
+        a = np.asarray(Scene(f).look((58, 5, 124), 0, 0, 62, size=(960, 540))).astype(int)
+        k = 480 / np.tan(np.radians(31)) / 60
+        for i, (name, again) in enumerate(names.items()):
+            x, y = 480 + (28 + 12 * i - 58 + 2.5) * k, 270 + (5 - 6.75) * k      # in the last of the three each way
+            with self.subTest(name=name):
+                want = self.BLUE if again else self.GREEN          # past the edge its top right corner goes on
+                self.assertLessEqual(np.abs(a[int(y), int(x)] - want).max(), 4)
+
     def test_a_flat_picture_turns_to_you_with_holes_and_a_tint(self):
         f = self.stand(self.track(), billboards=["[64 0 64] 10 2 @T/four.png"])
         for eye, yaw in (((64, 5, 104), 0), ((104, 5, 64), 270), ((64, 5, 24), 180)):
@@ -1212,6 +1305,16 @@ class Viewer(MadeUp):
             "@Props/sign.jm @Props/four.png null")
         self.same(f, ["above", "south", "west", "north", "east", "30", "100", "170"])
         self.same(f, ["above", "100"], low=True)
+
+    def test_props_lean_and_repeat_as_the_slow_way_has_them(self):
+        X, Z = np.meshgrid(np.arange(129.0), np.arange(129.0))
+        edge = np.minimum(np.minimum(X, 128 - X), np.minimum(Z, 128 - Z))
+        f = self.track(heights=40 + 12 * np.sin(X / 9) * np.cos(Z / 13) * np.clip(edge / 20, 0, 1), name="Lean", tiles="texture @Lean/dirt.png\n", high=60)
+        self.stand(f)
+        rows = self.panels(f, ["a-repeat.png", "b_repeat.png", "c-Repeat.png", "d-repeat-2.png", "e-repeat.seq", "f.seq"])
+        rows += [re.sub(r"(\S+) 64\] 0", rf"\1 {z}] {turn}", r) for z, turn in ((24, 2.2), (44, -.8), (94, 1), (110, 3)) for r in rows]
+        self.stand(f, [r.replace(" 0 ", " 3 ", 1) for r in rows], gate="@Lean/sign.jm @Lean/four.png null")
+        self.same(f, ["above", "south", "west", "north", "east", "30", "100", "170"])
 
     def test_it_finds_pictures_where_the_slow_way_does(self):
         with open(os.path.join(self.game, "Packed.saf"), "wb") as h:      # another track, only there as an archive

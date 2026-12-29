@@ -481,9 +481,9 @@ impl Track {
                 .map(|q| (p + 25.0 * q).clamp(DVec2::ZERO, DVec2::splat(world)))).collect()
         });
         let mut t = Track { name: name.into(), n, h, scale, world, decals, pics, bare, sun: sun(&light), sky, lap, about, props: Props::default(), lost };
-        let ground = |at: glam::Vec3| t.height(DVec2::new(at.x as f64, at.z as f64)) as f32;
-        stands.props.iter_mut().for_each(|p| p.at.y += ground(p.at)); // heights are given from the ground
-        stands.boards.iter_mut().for_each(|b| b.at.y += ground(b.at));
+        let ground = |x: f32, z: f32| t.floor(DVec2::new(x as f64, z as f64)) as f32;
+        stands.props.iter_mut().for_each(|p| p.stand(ground));
+        stands.boards.iter_mut().for_each(|b| b.at.y += ground(b.at.x, b.at.z));
         t.props = stands;
         Ok(t)
     }
@@ -509,12 +509,29 @@ impl Track {
         out
     }
 
-    pub fn height(&self, p: DVec2) -> f64 {
+    /// The cell a place is in, how far across and down it, and the heights at its corners.
+    fn cell(&self, p: DVec2) -> (usize, usize, f64, f64, [f64; 4]) {
         let q = (p / self.scale).clamp(DVec2::ZERO, DVec2::splat(self.n as f64 - 1.01));
         let (i, j) = (q.y as usize, q.x as usize);
-        let (v, u) = (q.y - i as f64, q.x - j as f64);
         let at = |i: usize, j: usize| self.h[i * self.n + j] as f64;
-        (at(i, j) * (1.0 - u) + at(i, j + 1) * u) * (1.0 - v) + (at(i + 1, j) * (1.0 - u) + at(i + 1, j + 1) * u) * v
+        (i, j, q.x - j as f64, q.y - i as f64, [at(i, j), at(i, j + 1), at(i + 1, j), at(i + 1, j + 1)])
+    }
+
+    pub fn height(&self, p: DVec2) -> f64 {
+        let (_, _, u, v, [a, b, c, d]) = self.cell(p);
+        (a * (1.0 - u) + b * u) * (1.0 - v) + (c * (1.0 - u) + d * u) * v
+    }
+
+    /// How high the ground is as the game has it: each cell in two triangles, cut corner to corner, every other one the
+    /// other way. Props stand on this.
+    pub fn floor(&self, p: DVec2) -> f64 {
+        let (i, j, u, v, [a, b, c, d]) = self.cell(p);
+        match ((i + j) % 2 == 0, u >= v, u + v <= 1.0) {
+            (true, true, _) => a + (b - a) * u + (d - b) * v,
+            (true, false, _) => a + (d - c) * u + (c - a) * v,
+            (false, _, true) => a + (b - a) * u + (c - a) * v,
+            _ => d + (c - d) * (1.0 - u) + (b - d) * (1.0 - v),
+        }
     }
 }
 

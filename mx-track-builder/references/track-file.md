@@ -12,7 +12,7 @@ All distances are feet, all angles degrees. `x` runs left to right and `z` top t
 | `seed` | Changes the random scatter and, outdoors, the natural hills |
 | `pack` | Asset profile in `packs/` (default `miami-sx` or `oakhill-mx`). A JSON of that name beside the track file wins |
 | `shapes` | Your own presets: `mytable: {type: jump, height: 6, up: 24, top: 14, down: 20}` |
-| `settings` | Rarely needed overrides: `half` (flat half-width of the lane), `edge`, `scale`, `gate_size` |
+| `settings` | Rarely needed overrides: `half` (flat half-width of the lane), `edge`, `scale`, `gate_size`. Outdoors also `shoulder`: over how many ft a jump's sides fall to the ground beside the lane, 6 to 19 (default 19; 12 gives a built, square table) |
 | `real` | mx only, with `line`: real ground saved by `grab`. See below |
 | `base` | mx only: an older track to rebuild, whose ground and scenery the new lap uses. See below |
 
@@ -131,6 +131,7 @@ base:
 | `{shape: double, at: 75, gap: 66, landing: {height: 4.5, down: 24}}` | One double's or triple's own `lip`, `middle` or `landing`, changed from the preset; the others keep it |
 | `{shape: triple, at: 60, gap: 112}` | mx only; gap is first lip to last landing crest |
 | `{type: jump, at: 20, height: 5, up: 24, top: 13, down: 19}` | Fully custom |
+| `{shape: single, at: 40, side: left}` | On a `line` only: stands on the left (or `right`) half of the lane as ridden, with a flat way past it on the other half. Two in a row on opposite sides give riders an inside and an outside line |
 
 Types: `jump` (height, up, top, down, ease_in, ease_out), `stepdeck` (height, up, deck, lip_length, lip, down, ease_in, ease_out, knee, over), `bump` (height, length, base).
 

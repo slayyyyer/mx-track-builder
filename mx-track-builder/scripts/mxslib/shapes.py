@@ -157,8 +157,9 @@ def make(params):
 class Item:
     """One obstacle placed on a straight."""
 
-    def __init__(self, name, at, params, group=None, valley=0.0):
+    def __init__(self, name, at, params, group=None, valley=0.0, side=None):
         self.name, self.at, self.params, self.group, self.valley = name, float(at), params, group, valley
+        self.side = side                             # "left" or "right": on that half of the lane only
         self.f, self.length = make(params)
 
     @property
@@ -185,8 +186,9 @@ def way_in(at, h, spacing, valley, clear):
     return [Item("whoop", top - ramp, first, group=group), Item("whoop", top + .4 * gap, second, group=group, valley=valley)]
 
 
-def expand(entries, kind, presets):
-    """Turn a straight's `features` list into Items. Composite entries: whoops, rhythm, double, triple."""
+def expand(entries, kind, presets, sides=False):
+    """Turn a straight's `features` list into Items. Composite entries: whoops, rhythm, double, triple.
+    `sides`: a jump may stand on one half of the lane, as on a `line`."""
     out = []
     for n, e in enumerate(entries or []):
         e = dict(e)
@@ -251,6 +253,11 @@ def expand(entries, kind, presets):
                     raise SpecError(f"{where}: a {gap:g} ft {shape} is too short for {scale * 6.5:g} ft jumps")
             out += items
             continue
+        side = e.pop("side", None)
+        if side is not None and not sides:
+            raise SpecError(f"{where}: `side` works only on a `line`")
+        if side not in (None, "left", "right"):
+            raise SpecError(f"{where}: `side` is left or right, not {side!r}")
         count, every = int(e.pop("count", 1)), float(e.pop("every", 0))
         if count > 1 and every <= 0:
             raise SpecError(f"{where}: `count` needs `every` (feet between them)")
@@ -262,7 +269,7 @@ def expand(entries, kind, presets):
             raise SpecError(f"{where}: unknown shape {shape!r}; known: "
                             f"{sorted(presets) + ['whoops'] + (['double', 'triple'] if kind == 'mx' else [])}")
         for i in range(count):
-            out.append(Item(shape, at + i * every, params, group=f"{shape}@{at:g}" if count > 1 else None))
+            out.append(Item(shape, at + i * every, params, group=f"{shape}@{at:g}" if count > 1 else None, side=side))
     return sorted(out, key=lambda i: i.at)
 
 

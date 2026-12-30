@@ -123,7 +123,8 @@ def cmd_straights(a):
                   f"half width {hw.min():.0f} to {hw.max():.0f} ft")
             for it in leg.items:
                 lip, _, h = it.crest()
-                print(f"        {it.at:6.0f} to {it.end:4.0f} ft  {it.name:15} {h:4.1f} ft tall, crest at {lip:.0f}")
+                print(f"        {it.at:6.0f} to {it.end:4.0f} ft  {it.name:15} {h:4.1f} ft tall, crest at {lip:.0f}"
+                      + (f", {it.side} half of the lane" if it.side else ""))
         print(f"lap {t.lap():,.0f} ft; finish {t.finish_at:.0f} ft after point {raw[t.finish_leg]}")
         f, per, R = c.shape(), 1000 / c.lap, measure.CHARACTER
         rng = lambda k: f"real tracks {R[k][1]:g} / {R[k][2]:g} / {R[k][3]:g}"

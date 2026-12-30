@@ -143,6 +143,9 @@ class Track:
         c = dict(DEFAULTS[self.kind], **(d.get("settings") or {}))
         self.cfg = c
         self.res, self.scale, self.half, self.edge = int(c["res"]), float(c["scale"]), c["half"], c["edge"]
+        self.shoulder = float(c.get("shoulder", 19))  # outdoors: feet a jump's sides take down to the ground
+        if not 6 <= self.shoulder <= 19:
+            raise SpecError("settings: shoulder must be 6 to 19 (feet)")
         self.n = 2 ** (self.res + 1) + 1
         self.world = (self.n - 1) * self.scale
         self.seed = int(d.get("seed", 577))

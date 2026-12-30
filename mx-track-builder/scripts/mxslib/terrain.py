@@ -38,7 +38,7 @@ def obstacles(t, berms=True):
     mx = t.kind == "mx"
     if mx:                                           # outdoor jumps are pushed up by a dozer, not cut with a ruler
         skew, sag, spread = (noise(t.seed + 60 + k, t.n, c) for k, c in enumerate((32, 40, 45)))
-        flat, foot = t.half + 1, t.half + 20
+        flat, foot = t.half + 1, t.half + 1 + t.shoulder
     else:
         flat, foot = t.half, t.edge
     reach = 1.0 if t.kind == "sx" else 1.15
@@ -88,17 +88,25 @@ def flow_obstacles(t, H, berms, skew, sag, spread, reach):
         w, near, q, l = flow_patch(t, s0, s1, far)
         hw = c.value(c.hw, q)
         a = np.abs(l) + 2.5 * spread[w][near]
-        side = np.where(a < hw + 20, 1 - smooth((a - hw - 1) / 19), 0)
+        side = np.where(a < hw + 1 + t.shoulder, 1 - smooth((a - hw - 1) / t.shoulder), 0)
         if t.real:
             side = side * inner(c, q, l)
-        h = H[w]
-        h[near] = np.maximum(h[near], profile(g, q + 3.0 * skew[w][near]) * (1 + 0.07 * sag[w][near]) * side)
+        h, s = H[w], q + 3.0 * skew[w][near]
+        for half in dict.fromkeys(i.side for i in g):
+            up = profile([i for i in g if i.side == half], s) * (1 + 0.07 * sag[w][near]) * side
+            h[near] = np.maximum(h[near], up * across(half, l))
     for b0, b1 in c.bends(c.berm) if berms else ():
         w, near, q, l = flow_patch(t, b0, b1, float(c.hw.max()) + 27)
         hw, out = c.value(c.hw, q), -l * np.sign(c.value(c.K, q))   # feet toward the outside of the bend
         h = H[w]
         h[near] = np.maximum(h[near], c.value(c.berm, q) * np.interp(out - (hw - 17.1), BERM_R * reach, BERM_H, left=0, right=0))
     return H
+
+
+def across(half, l):
+    """How much of its height a jump on one half of the lane has, l ft to the right of the middle: none 3.5 ft past the
+    middle, so there is a flat way by, and all of it from 3.5 ft on its own side."""
+    return 1.0 if half is None else smooth((l * (1 if half == "right" else -1) + 3.5) / 7)
 
 
 def inner(c, q, l):
@@ -116,7 +124,7 @@ def real_jumps(t):
         s0, s1 = a * c.step, (a + len(g) - 1) * c.step
         far = float(c.value(c.hw, np.linspace(s0, s1, 25)).max()) + 22
         w, near, q, l = flow_patch(t, s0 - 6, s1 + 6, far)
-        side = (1 - smooth((np.abs(l) - c.value(c.hw, q) - 1) / 19)) * inner(c, q, l)
+        side = (1 - smooth((np.abs(l) - c.value(c.hw, q) - 1) / t.shoulder)) * inner(c, q, l)
         j = J[w]
         j[near] = np.maximum(j[near], np.interp(q, np.linspace(s0, s1, len(g)), g, left=0, right=0) * side)
     return J

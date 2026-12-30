@@ -528,6 +528,52 @@ class Flowing(Base):
         with self.assertRaises(SpecError):
             Track(self.spec(d))
 
+    def test_shoulder_sets_how_fast_the_sides_of_a_jump_fall(self):
+        from mxslib import terrain
+        for kind in ("mx", "flow"):                   # straight lanes and a flowing lap
+            with self.subTest(kind):
+                d, H = load(kind), {}
+                for wide in (None, 19, 12):
+                    d["settings"] = dict(load(kind).get("settings") or {}, **({"shoulder": wide} if wide else {}))
+                    H[wide] = terrain.obstacles(Track(self.spec(d)), berms=False)
+                self.assertTrue(np.array_equal(H[None], H[19]))           # left out: as it always was
+                self.assertTrue((H[12] <= H[19] + 1e-9).all())
+                self.assertLess(H[12].sum(), .95 * H[19].sum())           # less dirt beside the lane
+                self.assertAlmostEqual(H[12].max(), H[19].max(), delta=.01)   # and just as tall on it
+                d["settings"]["shoulder"] = 25
+                with self.assertRaises(SpecError):
+                    Track(self.spec(d))
+
+    def test_a_jump_can_stand_on_one_half_of_the_lane(self):
+        from mxslib import terrain
+        from mxslib.check import sample
+        d = load("flow")
+        for p in d["line"]:
+            p.pop("features", None)
+        k = 0
+        one = {"type": "jump", "at": 30, "height": 4, "up": 20, "top": 11, "down": 17}
+        for side, sign in (("left", -1), ("right", 1)):
+            with self.subTest(side):
+                d["line"][k]["features"] = [dict(one, side=side)]
+                t = Track(self.spec(d))
+                H, c, it = terrain.obstacles(t, berms=False), t.curve, t.curve.items[0]
+                q = it.at + it.crest()[0] - it.at
+                at = lambda off: float(sample(H, t.scale, *(np.atleast_1d(v) for v in c.at(q, off)))[0])
+                self.assertGreater(at(8 * sign), 3.4)        # full height on its own half
+                self.assertLess(at(-8 * sign), .05)          # and a flat way by on the other
+                tx, tz = c.dir(q)                            # z runs south, so east's right hand is +z
+                x0, z0 = c.at(q, 0)
+                x1, z1 = c.at(q, 8 * sign)
+                self.assertGreater(((z1 - z0) * tx - (x1 - x0) * tz) * sign, 0)
+        for wrong in (dict(one, side="middle"), {"shape": "double", "at": 30, "side": "left"}):
+            d["line"][k]["features"] = [wrong]
+            with self.assertRaises(SpecError):
+                Track(self.spec(d))
+        s = load("mx")
+        s["straights"][0]["features"] = [dict(one, side="left")]
+        with self.assertRaises(SpecError):                   # straight lanes have no halves
+            Track(self.spec(s))
+
     def test_gates_keep_to_the_lap_round_hairpins(self):
         from mxslib.build import checkpoints
         t = Track(EX["flow"])

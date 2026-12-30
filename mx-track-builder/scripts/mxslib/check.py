@@ -241,11 +241,21 @@ def ride(t, H, bad, note):
 
 def measured(t, H, leg, where, its, note, bad):
     """Takeoff faces and whoop slopes, measured on what was built."""
+    halves = {i.side for i in its} - {None}
+    if halves:                                       # up the middle of the half a jump stands on
+        for half in sorted(halves):
+            measure_along(t, H, leg, where, [i for i in its if i.side == half], note, bad, 8 if half == "right" else -8)
+        its = [i for i in its if i.side is None]
+    if its:
+        measure_along(t, H, leg, where, its, note, bad)
+
+
+def measure_along(t, H, leg, where, its, note, bad, off=0):
     if t.curve:                                      # a line's features may run on past the next point
         s = np.arange(its[0].at - 20, max(leg.L, max(i.end for i in its) + 20), .25)
     else:
         s = np.arange(0, leg.L, .25)
-    h = sample(H, t.scale, *leg.at(s))
+    h = sample(H, t.scale, *(t.curve.at(leg.s0 + s, off) if t.curve else leg.at(s)))
     if t.kind == "mx":                               # take the hill out so only the obstacle is left
         from .shapes import profile
         h = h - np.polyval(np.polyfit(s, h - profile(its, s), 4), s)
@@ -335,7 +345,7 @@ def flights(t, H, note):
     jumps = {}
     for k, leg in enumerate(t.legs):
         for it in leg.items:
-            if it.name in ("whoop", "roller") or it.crest()[2] < 3:
+            if it.name in ("whoop", "roller") or it.side or it.crest()[2] < 3:   # the middle of the lane passes a half one
                 continue
             together = it.group and it.group.split("@")[0] in ("double", "triple")
             jumps.setdefault((k, it.group if together else id(it)), []).append(it)

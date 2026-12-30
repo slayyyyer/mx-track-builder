@@ -131,6 +131,7 @@ base:
 | `{shape: double, at: 75, gap: 66, landing: {height: 4.5, down: 24}}` | One double's or triple's own `lip`, `middle` or `landing`, changed from the preset; the others keep it |
 | `{shape: triple, at: 60, gap: 112}` | mx only; gap is first lip to last landing crest |
 | `{type: jump, at: 20, height: 5, up: 24, top: 13, down: 19}` | Fully custom |
+| `{shape: single, at: 40, side: left}` | On a `line` only: stands on the left (or `right`) half of the lane as ridden, with a flat way past it on the other half. Two in a row on opposite sides give riders an inside and an outside line |
 
 Types: `jump` (height, up, top, down, ease_in, ease_out), `stepdeck` (height, up, deck, lip_length, lip, down, ease_in, ease_out, knee, over), `bump` (height, length, base).
 

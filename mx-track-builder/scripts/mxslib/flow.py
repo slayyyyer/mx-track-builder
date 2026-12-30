@@ -137,7 +137,7 @@ class Curve:
         for i, p in enumerate(pts):
             s0 = self.knots[i]
             s1 = self.knots[i + 1] if i + 1 < len(pts) else self.lap
-            items = expand(p.get("features"), t.kind, t.presets)
+            items = expand(p.get("features"), t.kind, t.presets, sides=True)
             self.pieces.append(Piece(self, p.get("name", f"Point {i + 1}"), s0, s1, items, p.get("surface", "dirt")))
             for it in items:
                 g = copy.copy(it)
@@ -219,7 +219,7 @@ class Curve:
             d.text((ax * k + 4, az * k - 10), f"{i + 1} {p.get('name', '')}", fill=(0, 0, 0))
         for it in self.items:
             w = self.value(self.hw, it.at)
-            (x0, z0), (x1, z1) = self.at(it.at, -w), self.at(it.at, w)
+            (x0, z0), (x1, z1) = self.at(it.at, 0 if it.side == "right" else -w), self.at(it.at, 0 if it.side == "left" else w)
             d.line([(x0 * k, z0 * k), (x1 * k, z1 * k)], fill=(0, 0, 200), width=2)
         st = t.start
         d.line([tuple(np.multiply(st.world(s, st.mid(s)[0]), k)) for s in np.linspace(0, st.length, 30)],

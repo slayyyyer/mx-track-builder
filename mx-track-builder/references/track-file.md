@@ -12,7 +12,7 @@ All distances are feet, all angles degrees. `x` runs left to right and `z` top t
 | `seed` | Changes the random scatter and, outdoors, the natural hills |
 | `pack` | Asset profile in `packs/` (default `miami-sx` or `oakhill-mx`). A JSON of that name beside the track file wins |
 | `shapes` | Your own presets: `mytable: {type: jump, height: 6, up: 24, top: 14, down: 20}` |
-| `settings` | Rarely needed overrides: `half` (flat half-width of the lane), `edge`, `scale`, `gate_size` |
+| `settings` | Rarely needed overrides: `half` (flat half-width of the lane), `edge`, `scale`, `gate_size`. Outdoors also `shoulder`: over how many ft a jump's sides fall to the ground beside the lane, 6 to 19 (default 19; 12 gives a built, square table) |
 | `real` | mx only, with `line`: real ground saved by `grab`. See below |
 | `base` | mx only: an older track to rebuild, whose ground and scenery the new lap uses. See below |
 

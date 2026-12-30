@@ -528,6 +528,22 @@ class Flowing(Base):
         with self.assertRaises(SpecError):
             Track(self.spec(d))
 
+    def test_shoulder_sets_how_fast_the_sides_of_a_jump_fall(self):
+        from mxslib import terrain
+        for kind in ("mx", "flow"):                   # straight lanes and a flowing lap
+            with self.subTest(kind):
+                d, H = load(kind), {}
+                for wide in (None, 19, 12):
+                    d["settings"] = dict(load(kind).get("settings") or {}, **({"shoulder": wide} if wide else {}))
+                    H[wide] = terrain.obstacles(Track(self.spec(d)), berms=False)
+                self.assertTrue(np.array_equal(H[None], H[19]))           # left out: as it always was
+                self.assertTrue((H[12] <= H[19] + 1e-9).all())
+                self.assertLess(H[12].sum(), .95 * H[19].sum())           # less dirt beside the lane
+                self.assertAlmostEqual(H[12].max(), H[19].max(), delta=.01)   # and just as tall on it
+                d["settings"]["shoulder"] = 25
+                with self.assertRaises(SpecError):
+                    Track(self.spec(d))
+
     def test_gates_keep_to_the_lap_round_hairpins(self):
         from mxslib.build import checkpoints
         t = Track(EX["flow"])
